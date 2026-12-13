@@ -4,18 +4,55 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#131b17">
+<link rel="icon" href="data:,">
 <title>Напротив Кащенко</title>
-<link rel="stylesheet" href="./game.css">
+<link rel="stylesheet" href="./src/game.css">
 <script src="https://telegram.org/js/telegram-web-app.js" defer></script>
-<script src="./art.js" defer></script>
-<script src="./game.js" defer></script>
+<script src="./src/art.js" defer></script>
+<script src="./src/audio.js" defer></script>
+<script src="./src/game.js" defer></script>
 </head>
 <body>
 <main>
-<header><h1>Напротив Кащенко</h1><span>Патлач · Озон</span></header>
+<header><h1>Напротив Кащенко</h1><div class="header-meta"><span id="matchup">Урбан · Озон</span><button type="button" id="sound-toggle" class="sound-btn" aria-pressed="true">🔊 Звук</button></div></header>
 <section class="arena" aria-label="Лесная поляна">
 <canvas width="1280" height="720"></canvas>
-<div id="overlay"><h2 id="message">Загрузка арены…</h2><button id="start" disabled>Начать бой</button></div>
+<div id="overlay">
+<h2 id="message">Загрузка арены…</h2>
+<div class="picker" aria-label="Выбор бойцов" hidden>
+<div class="pick-bar">
+<div class="seg" role="group" aria-label="Режим игры">
+<button type="button" class="mode-btn" data-mode="versus" aria-pressed="true">Бой</button>
+<button type="button" class="mode-btn" data-mode="tournament" aria-pressed="false">Турнир</button>
+</div>
+<div class="seg" data-side-switch role="group" aria-label="Кого выбирать">
+<button type="button" class="side-btn" data-pick-side="0" aria-pressed="true">1P Ты</button>
+<button type="button" class="side-btn" data-pick-side="1" aria-pressed="false">CPU Враг</button>
+</div>
+</div>
+<div class="mk-grid" role="group" aria-label="Бойцы"></div>
+</div>
+<div class="loc-picker" aria-label="Выбор локации" hidden>
+<p class="loc-matchup" id="loc-matchup"></p>
+<div class="loc-grid" role="group" aria-label="Локации"></div>
+</div>
+<div class="overlay-actions">
+<button type="button" id="back" class="back-btn" hidden>← Бойцы</button>
+<button id="start" disabled>Далее →</button>
+</div>
+</div>
+<div id="stage-screen" class="stage-screen" hidden aria-live="polite">
+<div class="tower-view" hidden>
+<div class="stage-kicker">ПУТЬ К ЧЕМПИОНСТВУ</div>
+<div class="tower-stack"></div>
+<button type="button" class="skip-btn" data-skip>В бой →</button>
+</div>
+<div class="vs-view" hidden>
+<div class="vs-fighter vs-left"><img alt=""><span class="vs-name"></span></div>
+<div class="vs-center"><span class="vs-sub"></span><strong class="vs-badge">VS</strong></div>
+<div class="vs-fighter vs-right"><img alt=""><span class="vs-name"></span></div>
+</div>
+</div>
 </section>
 <section class="controls" aria-label="Управление">
 <div>
@@ -25,15 +62,42 @@
 <button data-key="ArrowDown" aria-label="Присесть">↓</button>
 <button data-key="Space">Блок</button>
 </div>
-<div>
-<button data-key="KeyA">Прямой</button>
-<button data-key="KeyS">Боковой</button>
-<button data-key="KeyD">Плечо</button>
-<button data-key="KeyX">Низкий</button>
-<button data-key="KeyC">Высокий</button>
+<div class="attack-pad">
+<button data-key="KeyA" title="Клавиша A (→+A: рывок)">Л. рука</button>
+<button data-key="KeyS" title="Клавиша S (↓+S: толчок, →+S: рывок)">П. рука</button>
+<button data-key="KeyZ" title="Клавиша Z (низкий удар)">Л. нога</button>
+<button data-key="KeyX" title="Клавиша X (↓+X: низкий, Z→X: комбо)">П. нога</button>
 </div>
 </section>
-<p>Клавиатура · стрелки, пробел, A S D X C</p>
+<div class="controls-help" aria-label="Подсказка по клавиатуре">
+<div><strong>Движение:</strong> <kbd>←</kbd> <kbd>→</kbd> идти (назад — блок) · <kbd>↑</kbd> прыжок · <kbd>↓</kbd> присед · <kbd>Пробел</kbd> блок</div>
+<div><strong>Удары:</strong> <kbd>A</kbd> левая рука · <kbd>S</kbd> правая рука · <kbd>Z</kbd> левая нога · <kbd>X</kbd> правая нога · <strong>Приёмы:</strong> <kbd>→</kbd>+<kbd>A</kbd> рывок · <kbd>↓</kbd>+<kbd>S</kbd> толчок · <kbd>A</kbd>→<kbd>S</kbd>, <kbd>Z</kbd>→<kbd>X</kbd> комбо</div>
+</div>
+<section class="standings" aria-labelledby="standings-title">
+<div class="standings-head">
+<div>
+<h3 id="standings-title">Турнирная таблица</h3>
+<p class="standings-status" id="standings-status" aria-live="polite"></p>
+</div>
+<button type="button" id="reset-standings" class="reset-btn">Сбросить</button>
+</div>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th scope="col">#</th>
+<th scope="col">Боец</th>
+<th scope="col">Бои</th>
+<th scope="col">Победы</th>
+<th scope="col">Пораж.</th>
+<th scope="col">Титулы</th>
+<th scope="col">Очки</th>
+</tr>
+</thead>
+<tbody id="standings-body"></tbody>
+</table>
+</div>
+</section>
 </main>
 </body>
 </html>
