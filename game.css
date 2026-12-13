@@ -1,0 +1,28 @@
+* { box-sizing: border-box }
+body { margin: 0; background: #131b17; color: #faedce; font: 600 15px system-ui, sans-serif; overscroll-behavior: none }
+main { width: min(96vw, 1080px); margin: auto; padding: max(8px, env(safe-area-inset-top), var(--tg-content-safe-area-inset-top, 0px)) 0 max(8px, env(safe-area-inset-bottom)) }
+header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 6px 0 }
+h1 { margin: 0; font-size: clamp(20px, 4vw, 32px); line-height: 1.15 }
+header span, p { color: #b6bca5; font-size: 13px }
+.arena { position: relative; overflow: hidden; border: 1px solid #6b7157; border-radius: 12px; background: #242f22 }
+canvas { display: block; width: 100%; aspect-ratio: 16/9 }
+#overlay { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; text-align: center; background: #111915aa; padding: 10px }
+#overlay[hidden] { display: none }
+h2 { font-size: clamp(22px, 6vw, 54px); margin: 0 0 10px; text-shadow: 0 2px 6px black }
+button { min-height: 44px; padding: 5px 10px; border: 1px solid #687058; border-radius: 9px; background: #283329; color: inherit; font: inherit; cursor: pointer; touch-action: none; user-select: none }
+button:active, button.held { background: #65704f }
+#start { background: #f3cb68; color: #211a0d; padding-inline: 20px }
+#start:disabled { opacity: .6 }
+.controls { display: flex; justify-content: space-between; gap: 7px; padding-top: 8px; touch-action: none }
+.controls div { display: flex; flex-wrap: wrap; gap: 4px }
+p { margin: 8px 0 0 }
+@media (max-width: 640px) {
+  .controls { flex-direction: column }
+  .controls div { display: grid; grid-template-columns: repeat(5, 1fr) }
+  .controls button { padding-inline: 1px; font-size: 13px }
+}
+@media (orientation: landscape) and (max-height: 585px) {
+  main { width: min(95vw, calc((100dvh - 105px) * 16 / 9)) }
+  p, header span { display: none }
+  header { padding-block: 0 4px }
+}
