@@ -37,7 +37,14 @@ const telegram = window.Telegram?.WebApp;
 const STORAGE_KEY = 'kashchenko_standings_v1';
 const defaultGround = 603;
 const defaultBounds = [150, 1130];
-const artScale = .89;
+const artScale = .68;
+const bodyScale = artScale / .89;
+const MAX_FIGHTER_GAP = 1080;
+const cam = { x: 0, y: 0, zoom: 1 };
+let showHitboxes = new URLSearchParams(location.search).has('hitboxes');
+let hitstop = 0;
+let lastLeftTap = -99;
+let lastRightTap = -99;
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const keys = new Set();
 const pointers = new Map();
@@ -45,17 +52,20 @@ const limbKeys = {KeyA:'lp', KeyS:'rp', KeyZ:'lk', KeyX:'rk'};
 const damage = {200:57, 220:117, 230:91, 250:53, 260:100, 270:90};
 const ROSTER = {
   flint: {
-    name:'Патлач', genitive:'Патлача', maxHp:1000, speed:6, blockSpeed:3.7, jump:-9.5,
+    name:'Патлач', genitive:'Патлача', maxHp:1000, speed:6, blockSpeed:3.7, jump:-13.8,
     thumb:'assets/characters/flint/flint-9000-2.png', rebound:false, cpu:'rushdown', cpuActions:[220,220,200,250,260],
+    body:{ halfW:78, standH:405, crouchH:255, push:72 },
   },
   brick: {
-    name:'Озон', genitive:'Озона', maxHp:1000, speed:5.8, blockSpeed:3.5, jump:-9.2,
+    name:'Озон', genitive:'Озона', maxHp:1000, speed:5.8, blockSpeed:3.5, jump:-13.2,
     thumb:'assets/characters/brick/brick-9000-2.png', rebound:true, cpu:'turtle', cpuActions:[220,220,200,250],
+    body:{ halfW:88, standH:412, crouchH:260, push:80 },
   },
   urban: {
-    name:'Урбан', genitive:'Урбана', maxHp:1100, speed:5.2, blockSpeed:3.3, jump:-8.8,
+    name:'Урбан', genitive:'Урбана', maxHp:1100, speed:5.2, blockSpeed:3.3, jump:-12.6,
     thumb:'assets/characters/urban/urban-9000-2.png', rebound:true, cpu:'trickster', cpuActions:[200,220,230,250,260],
     damage:{200:60, 230:105},
+    body:{ halfW:102, standH:405, crouchH:235, push:92 },
   },
 };
 const CPU_PROFILES = {
@@ -92,6 +102,8 @@ const LOCATIONS = {
     thumb:'assets/locations/park/park-0-0.jpg',
     hasChase:true,
     drawAmbient: drawParkCrowd,
+    world: { minX: -247, minY: -32, maxX: 1527, maxY: 855 },
+    bounds: [-60, 1340],
     layers:[
       {key:'park-0-0', x:-247, y:-32},
       {key:'park-1-0', x:228, y:182},
@@ -104,6 +116,8 @@ const LOCATIONS = {
     thumb:'assets/locations/peno/peno-0-0.jpg',
     hasChase:false,
     drawAmbient: drawPenoBoat,
+    world: { minX: 0, minY: 0, maxX: 1280, maxY: 720 },
+    bounds: [85, 1195],
     layers:[
       {key:'peno-0-0', x:0, y:0},
     ],
@@ -114,7 +128,8 @@ const LOCATIONS = {
     sub:'Обои, шарики и телек',
     thumb:'assets/locations/ozon/ozon-0-0.jpg',
     ground: 646,
-    bounds: [195, 1020],
+    world: { minX: 0, minY: 0, maxX: 1280, maxY: 720 },
+    bounds: [130, 1110],
     hasChase:false,
     drawAmbient: drawOzonRoom,
     layers:[
@@ -165,7 +180,38 @@ function currentGround() {
 }
 
 function currentBounds() {
-  return LOCATIONS[selectedLocation]?.bounds ?? defaultBounds;
+  const loc = LOCATIONS[selectedLocation];
+  if (!loc) return defaultBounds;
+  if (loc.bounds) return loc.bounds;
+  return [loc.world.minX + 150, loc.world.maxX - 150];
+}
+
+function updateCamera(instant = false) {
+  const a = fighters[0], b = fighters[1];
+  const midX = (a.x + b.x) / 2;
+  const dist = Math.abs(a.x - b.x);
+  const loc = LOCATIONS[selectedLocation];
+  const w = loc.world;
+
+  const maxZoom = selectedLocation === 'park' ? 1.26 : 1.24;
+  const zoomT = Math.max(0, Math.min(1, (680 - dist) / (680 - 280)));
+  const targetZoom = 1.0 + zoomT * (maxZoom - 1.0);
+
+  cam.zoom += (targetZoom - cam.zoom) * (instant ? 1 : 0.12);
+
+  const viewW = 1280 / cam.zoom;
+  const viewH = 720 / cam.zoom;
+
+  const targetX = Math.max(w.minX, Math.min(w.maxX - viewW, midX - viewW / 2));
+  const minJumpY = Math.min(a.y, b.y);
+  const baseY = 720 - viewH;
+  const targetY = Math.max(w.minY, Math.min(w.maxY - viewH, baseY + minJumpY * 0.25));
+
+  cam.x += (targetX - cam.x) * (instant ? 1 : 0.16);
+  cam.y += (targetY - cam.y) * (instant ? 1 : 0.16);
+
+  cam.x = Math.max(w.minX, Math.min(w.maxX - viewW, cam.x));
+  cam.y = Math.max(w.minY, Math.min(w.maxY - viewH, cam.y));
 }
 const selected = ['urban', 'brick'];
 let selectedLocation = 'park';
@@ -402,18 +448,23 @@ function held(code) {
 function fighter(name, x, facing) {
   const spec = ROSTER[name];
   return {name, x, facing, hp:spec.maxHp, maxHp:spec.maxHp, y:0, vy:0, action:0, time:0,
-    attack:0, connected:false, stun:0, knock:0, block:false, crouch:false, rebound:0, series:0, lastHit:-200,
+    attack:0, connected:false, stun:0, knock:0, block:false, crouch:false, dash:null, rebound:0, series:0, lastHit:-200,
     energy:0, mem:[], react:0, breathe:0, chain:[], chainIdx:0, _cd:Math.floor(Math.random()*7), _pa:0, _rep:0, _lastCode:0, wantLowBlock:0, cpu:false};
 }
 
 function reset() {
-  fighters = [fighter(selected[0],365,1), fighter(selected[1],915,-1)];
+  fighters = [fighter(selected[0],410,1), fighter(selected[1],870,-1)];
   fighters[1].cpu = true;
   ticks = 0;
   chase = -1;
   cooldown = 0;
   sparks = [];
   ko = null;
+  hitstop = 0;
+  lastLeftTap = -99;
+  lastRightTap = -99;
+  cam.x = 0; cam.y = 0; cam.zoom = 1;
+  updateCamera(true);
 }
 
 function move(f, action) {
@@ -448,9 +499,12 @@ function resolveAttack(f, limb) {
 
 function attack(f, action) {
   const resolved = animations[f.name][action] ? action : 220;
-  if (f.stun || f.y || f.attack) return;
+  const cancelToDash = resolved === 230 && (f.attack === 200 || f.attack === 250) && f.connected;
+  if (f.stun || f.y || (f.attack && !cancelToDash)) return;
+  if (f.dash && (f.dash.back || f.dash.ticks > 8)) return;
   if (f.cpu && resolved === 230 && f.energy < 60) { attack(f, 220); return; }
   if (f.cpu && resolved === 230) f.energy -= 60;
+  f.dash = null;
   f.attack = resolved;
   f.connected = false;
   f.block = false;
@@ -476,7 +530,7 @@ function inputCpu(f, enemy) {
   const prof = CPU_PROFILES[spec.cpu] || CPU_PROFILES.rushdown;
   const cfg = cpuCfg();
   const d = Math.abs(f.x - enemy.x);
-  const zone = d < 120 ? 'close' : d < 265 ? 'mid' : 'far';
+  const zone = d < 155 ? 'close' : d < 250 ? 'mid' : 'far';
 
   // --- 3. reaction buffer: bot "notices" enemy attack start only after N frames
   if (enemy.attack > 0 && !f._rn) { f._rn = 1; f.react = cpuReactFrames(); }
@@ -499,7 +553,7 @@ function inputCpu(f, enemy) {
   // --- 2+3. delayed, error-prone block decision
   f.block = false; f.crouch = false;
   const turtleUp = prof === CPU_PROFILES.turtle;
-  if (enemy.attack > 0 && d < 290 && !reacting && !f.attack) {
+  if (enemy.attack > 0 && d < 245 && !reacting && !f.attack) {
     const want = Math.random() * 100 < (prof.zone[zone].block || 18) * (f.hp < f.maxHp * 0.35 ? (turtleUp ? 1.9 : prof === CPU_PROFILES.zoner ? 1.2 : 1) : 1);
     if (want && Math.random() >= cfg.err) {
       f.block = true;
@@ -527,7 +581,7 @@ function inputCpu(f, enemy) {
 
   // --- 4. micro-chains: advance or start
   const cadence = cfg.cadence + f._cd;
-  const every = d < 180 ? Math.max(4, Math.floor(cadence / 2)) : cadence;   // pressure when close
+  const every = d < 150 ? Math.max(4, Math.floor(cadence / 2)) : cadence;   // pressure when close
   if (!f.attack && ticks % every === 0) {
     let act = null;
     if (f.chain.length && f.chainIdx < f.chain.length) {
@@ -569,14 +623,14 @@ function cpuFootwork(f, prof, d) {
   const spec = ROSTER[f.name];
   const s = spec.speed;
   if (prof.drift === 'in') {
-    if (d > 130) { f.x += (s * .75) * f.facing; }           // close hard until near
-    else if (d < 85) { f.x -= (s * .3) * f.facing; }         // don't hug
+    if (d > 135) { f.x += (s * .75) * f.facing; }           // close hard until near
+    else if (d < 102) { f.x -= (s * .3) * f.facing; }        // don't hug
   } else if (prof.drift === 'out') {
-    if (d < 170) { f.x -= (s * .55) * f.facing; }            // keep distance
-    else if (d > 340) { f.x += (s * .3) * f.facing; }        // don't escape the screen
+    if (d < 155) { f.x -= (s * .55) * f.facing; }            // keep distance
+    else if (d > 290) { f.x += (s * .3) * f.facing; }        // don't escape the screen
   } else if (prof.drift === 'mix') {
-    if (d > 220 && Math.random() < .6) { f.x += (s * .5) * f.facing; }
-    else if (d < 130 && Math.random() < .5) { f.x -= (s * .4) * f.facing; }
+    if (d > 190 && Math.random() < .6) { f.x += (s * .5) * f.facing; }
+    else if (d < 120 && Math.random() < .5) { f.x -= (s * .4) * f.facing; }
   }
 }
 
@@ -598,12 +652,13 @@ function commitCpuAct(f, act, spec) {
 
 function advance(f, enemy, cpu) {
   f.rebound = Math.max(0, f.rebound-1);
-  if (!f.attack) f.facing = enemy.x >= f.x ? 1 : -1;
+  if (!f.attack && !f.dash) f.facing = enemy.x >= f.x ? 1 : -1;
   if (f.y || f.vy) {
     f.y = Math.min(0, f.y + f.vy);
-    f.vy = f.y ? f.vy + .48 : 0;
+    f.vy = f.y ? f.vy + .62 : 0;
   }
   if (f.stun) {
+    f.dash = null;
     f.stun--;
     f.x += f.knock;
     f.knock *= .86;
@@ -614,11 +669,45 @@ function advance(f, enemy, cpu) {
       f.attack = 0;
       move(f,0);
     }
+  } else if (f.dash) {
+    const spec = ROSTER[f.name];
+    f.x += f.dash.dir * spec.speed * (f.dash.back ? 1.85 : 2.15);
+    f.dash.ticks--;
+    f.block = false;
+    f.crouch = false;
+    if (f.dash.ticks <= 0) {
+      f.dash = null;
+      move(f, 0);
+    } else {
+      move(f, f.dash.back ? 21 : 20);
+    }
   } else {
     const next = cpu ? inputCpu(f,enemy) : inputPlayer(f);
-    if (!f.attack) move(f,next);
+    if (!f.attack && !f.dash) move(f,next);
   }
   f.time++;
+}
+
+function bodyMetrics(f) {
+  const b = ROSTER[f.name].body;
+  return {
+    halfW: b.halfW * bodyScale,
+    standH: b.standH * bodyScale,
+    crouchH: b.crouchH * bodyScale,
+    push: b.push * bodyScale,
+  };
+}
+
+function hurtBox(f) {
+  const b = bodyMetrics(f);
+  const g = currentGround();
+  const h = f.crouch ? b.crouchH : b.standH;
+  return {
+    left: f.x - b.halfW,
+    right: f.x + b.halfW,
+    top: g + f.y - h,
+    bottom: g + f.y,
+  };
 }
 
 function hitBox(f) {
@@ -633,19 +722,48 @@ function hitBox(f) {
     top:g+f.y+(top+frame.y)*artScale, bottom:g+f.y+(bottom+frame.y)*artScale};
 }
 
+function drawDebugBoxes() {
+  ctx.save();
+  for (const f of fighters) {
+    const hb = hurtBox(f);
+    ctx.strokeStyle = f.crouch ? '#4aa8ff' : '#45e575';
+    ctx.lineWidth = 2.5;
+    ctx.fillStyle = f.crouch ? 'rgba(74,168,255,0.12)' : 'rgba(69,229,117,0.12)';
+    ctx.fillRect(hb.left, hb.top, hb.right - hb.left, hb.bottom - hb.top);
+    ctx.strokeRect(hb.left, hb.top, hb.right - hb.left, hb.bottom - hb.top);
+
+    const ab = hitBox(f);
+    if (ab) {
+      ctx.strokeStyle = '#ff3d3d';
+      ctx.fillStyle = 'rgba(255,61,61,0.22)';
+      ctx.fillRect(ab.left, ab.top, ab.right - ab.left, ab.bottom - ab.top);
+      ctx.strokeRect(ab.left, ab.top, ab.right - ab.left, ab.bottom - ab.top);
+    }
+  }
+  ctx.restore();
+}
+
 function strike(f, victim, box, action) {
-  const g = currentGround();
-  if (!box || box.right < victim.x-77 || box.left > victim.x+77 ||
-      box.bottom < g+victim.y-(victim.crouch?225:360) || box.top > g+victim.y) return;
+  if (!box) return;
+  const hb = hurtBox(victim);
+  if (box.right < hb.left || box.left > hb.right ||
+      box.bottom < hb.top || box.top > hb.bottom) return;
   const blocked = victim.block && !victim.attack && !victim.y && (action !== 250 || victim.crouch);
   const hitDamage = ROSTER[f.name].damage?.[action] ?? damage[action];
   victim.hp = Math.max(0,victim.hp-(blocked ? 4 : hitDamage));
   victim.knock = f.facing*(blocked ? 3 : 9);
   victim.stun = blocked ? 9 : 13;
   victim.attack = 0;
+  victim.dash = null;
   if (blocked && ROSTER[victim.name].rebound) victim.rebound = 38;
   move(victim,blocked ? 150 : 5000);
   f.connected = true;
+
+  const [minX, maxX] = currentBounds();
+  if (victim.x <= minX + 4 || victim.x >= maxX - 4) {
+    f.knock = -f.facing * (blocked ? 3.5 : 4.5);
+  }
+
   if (!blocked) {
     victim.series = 0;
     f.series = ticks-f.lastHit <= 120 ? f.series+1 : 1;
@@ -658,8 +776,11 @@ function strike(f, victim, box, action) {
       audio.playChase();
     }
   }
-  sparks.push({x:victim.x-f.facing*54,y:(box.top+box.bottom)/2,age:0,blocked});
+  const hitX = (Math.max(box.left, hb.left) + Math.min(box.right, hb.right)) / 2;
+  const hitY = (Math.max(box.top, hb.top) + Math.min(box.bottom, hb.bottom)) / 2;
+  sparks.push({x:hitX,y:hitY,age:0,blocked});
   audio.playHit(hitDamage >= 90, blocked);
+  hitstop = !victim.hp ? 9 : blocked ? 4 : (hitDamage >= 90 ? 7 : 4);
 }
 
 function resetTournamentSession() {
@@ -825,10 +946,12 @@ function updateKo() {
       }
     }
     loser.time++;
+    updateCamera();
     return;
   }
 
   ko.layTicks++;
+  updateCamera();
   if (ko.layTicks >= 120) {
     ko = null;
     finishMatch(fighters[0], fighters[1], false, leftWon);
@@ -872,14 +995,23 @@ function update() {
   advance(a,b,false);
   advance(b,a,true);
   const gap = Math.abs(a.x-b.x);
-  if (gap < 145 && Math.abs(a.y-b.y)<160) {
-    const push=(145-gap)/2;
+  const minGap = bodyMetrics(a).push + bodyMetrics(b).push;
+  if (gap < minGap && Math.abs(a.y-b.y)<95) {
+    const push=(minGap-gap)/2;
     const sign = a.x <= b.x ? 1 : -1;
     a.x-=push*sign;
     b.x+=push*sign;
   }
   const [minX, maxX] = currentBounds();
   for(const f of fighters) f.x=Math.max(minX,Math.min(maxX,f.x));
+  const spread = Math.abs(a.x - b.x);
+  if (spread > MAX_FIGHTER_GAP) {
+    const over = (spread - MAX_FIGHTER_GAP) / 2;
+    const sign = a.x <= b.x ? 1 : -1;
+    a.x += over * sign;
+    b.x -= over * sign;
+    for (const f of fighters) f.x = Math.max(minX, Math.min(maxX, f.x));
+  }
   const boxA=hitBox(a);
   const boxB=hitBox(b);
   const actionA=a.attack;
@@ -887,6 +1019,7 @@ function update() {
   strike(a,b,boxA,actionA);
   strike(b,a,boxB,actionB);
   sparks = sparks.filter(spark => ++spark.age < 13);
+  updateCamera();
   if (mode !== 'training' && (!a.hp || !b.hp || ticks>=3600)) {
     running=false;
     clearInputs();
@@ -948,7 +1081,8 @@ function drawSprite(key, x,y,scale=1,face=1,flip='') {
 
 function drawFighter(f) {
   const frame=frameAt(framesFor(f.name,f.action),f.time,!f.attack && !f.stun);
-  drawSprite(frame.key,f.x+frame.x*f.facing*artScale,currentGround()+f.y+frame.y*artScale,artScale,f.facing,frame.flip);
+  const shake = hitstop > 0 && f.stun ? Math.sin(hitstop * 2.4) * 5 * bodyScale : 0;
+  drawSprite(frame.key,f.x+shake+frame.x*f.facing*artScale,currentGround()+f.y+frame.y*artScale,artScale,f.facing,frame.flip);
 }
 
 function roundRectPath(x, y, w, h, r) {
@@ -1209,12 +1343,19 @@ function draw(now) {
   if (!running && !ko && stageScreen.hidden) return;
   const loc = LOCATIONS[selectedLocation];
   const [background, ...overlays] = loc.layers;
+
+  ctx.save();
+  ctx.scale(cam.zoom, cam.zoom);
+  ctx.translate(-cam.x, -cam.y);
+
   drawSprite(background.key, background.x, background.y);
   loc.drawAmbient(now/1000);
   for (const layer of overlays) drawSprite(layer.key, layer.x, layer.y);
+  const w = loc.world;
+  const spanW = w.maxX - w.minX;
   for(let i=0;i<20;i++) {
-    const x=(i*127+ticks*(.9+i%3*.4))%1280;
-    const y=(i*109+ticks*(.43+i%5*.19))%680;
+    const x=w.minX+(i*127+ticks*(.9+i%3*.4))%spanW;
+    const y=w.minY+(i*109+ticks*(.43+i%5*.19))%680;
     ctx.fillStyle=loc.particles[i%2];
     ctx.fillRect(x,y,5,2);
   }
@@ -1229,7 +1370,7 @@ function draw(now) {
   const g = currentGround();
   for(const f of fighters) {
     const air = Math.max(.45, 1 + f.y / 320);
-    const rx = (f.action === 5150 ? 210 : 114) * air;
+    const rx = (f.action === 5150 ? 210 : 114) * bodyScale * air;
     ctx.save();
     ctx.translate(f.x, g - 2);
     ctx.scale(1, .16);
@@ -1256,11 +1397,29 @@ function draw(now) {
       ctx.stroke();
     }
   }
+  if (showHitboxes && (running || ko) && stageScreen.hidden) drawDebugBoxes();
+  ctx.restore();
+
   if ((running || ko) && overlay.hidden && stageScreen.hidden && introScreen.hidden && modeScreen.hidden) {
     drawHud(fighters[0],false);
     drawHud(fighters[1],true);
     drawClock();
   }
+}
+
+function tryDash(f, code) {
+  if (!f || !running) return;
+  const isLeft = code === 'ArrowLeft';
+  if (!isLeft && code !== 'ArrowRight') return;
+  const lastTap = isLeft ? lastLeftTap : lastRightTap;
+  if (ticks - lastTap <= 16 && !f.attack && !f.stun && !f.y && !f.crouch && !f.dash) {
+    const dir = isLeft ? -1 : 1;
+    const back = dir !== f.facing;
+    f.dash = { dir, ticks: back ? 13 : 14, back };
+    if (back) f.vy = -3.6;
+  }
+  if (isLeft) lastLeftTap = ticks;
+  else lastRightTap = ticks;
 }
 
 const controls = new Set([...Object.keys(limbKeys),'Space','ArrowLeft','ArrowRight','ArrowDown','ArrowUp']);
@@ -1324,16 +1483,24 @@ addEventListener('keydown', event => {
     start.textContent = 'Выбрать арену';
     return;
   }
+  if (event.code === 'KeyH' && !event.repeat && (running || ko)) {
+    showHitboxes = !showHitboxes;
+    return;
+  }
   if (!running || !controls.has(event.code)) return;
   event.preventDefault();
   keys.add(event.code);
   if (!event.repeat && limbKeys[event.code]) pending={limb:limbKeys[event.code],until:ticks+10};
+  if (!event.repeat) tryDash(fighters[0], event.code);
 });
 addEventListener('keyup',event => keys.delete(event.code));
 function clearInputs() {
   keys.clear();
   pointers.clear();
   pending=null;
+  lastLeftTap = -99;
+  lastRightTap = -99;
+  if (fighters) for (const f of fighters) f.dash = null;
   document.querySelectorAll('.held').forEach(button=>button.classList.remove('held'));
 }
 addEventListener('blur',clearInputs);
@@ -1345,6 +1512,7 @@ for(const button of document.querySelectorAll('[data-key]')) {
     button.classList.add('held');
     pointers.set(event.pointerId,code);
     if(limbKeys[code]) pending={limb:limbKeys[code],until:ticks+10};
+    tryDash(fighters[0], code);
   });
   const release=event=>{
     pointers.delete(event.pointerId);
@@ -1364,6 +1532,12 @@ function loop(now) {
       try {
         if (document.hidden) continue;
         tickTournamentOverlay();
+        if (hitstop > 0) {
+          hitstop--;
+          sparks = sparks.filter(spark => ++spark.age < 13);
+          updateCamera();
+          continue;
+        }
         if (ko) { updateKo(); continue; }
         if(!running) continue;
         if (pending) {
