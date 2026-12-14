@@ -1,0 +1,1914 @@
+'use strict';
+
+const {sprites, animations} = window.fightArt;
+if(!window.__errs) window.__errs = [];
+const audio = window.fightAudio;
+const canvas = document.querySelector('canvas');
+const ctx = canvas.getContext('2d');
+const overlay = document.querySelector('#overlay');
+const message = document.querySelector('#message');
+const start = document.querySelector('#start');
+const soundToggle = document.querySelector('#sound-toggle');
+const arenaEl = canvas.closest('.arena');
+const picker = document.querySelector('.picker');
+const locPicker = document.querySelector('.loc-picker');
+const locMatchup = document.querySelector('#loc-matchup');
+const locGrid = document.querySelector('.loc-grid');
+const backBtn = document.querySelector('#back');
+const headerTitle = document.getElementById('header-title');
+const matchup = document.querySelector('#matchup');
+const mkGrid = document.querySelector('.mk-grid');
+const stageScreen = document.querySelector('#stage-screen');
+const countdownEl = document.getElementById('countdown');
+const towerView = document.querySelector('.tower-view');
+const towerStack = document.querySelector('.tower-stack');
+const vsView = document.querySelector('.vs-view');
+const vsLeft = document.querySelector('.vs-left');
+const vsRight = document.querySelector('.vs-right');
+const vsSub = document.querySelector('.vs-sub');
+const standingsBody = document.querySelector('#standings-body');
+const standingsStatus = document.querySelector('#standings-status');
+const resetStandingsBtn = document.querySelector('#reset-standings');
+const introScreen = document.getElementById('intro-screen');
+const introStart = document.getElementById('intro-start');
+const modeScreen = document.getElementById('mode-screen');
+const modeChoices = document.querySelectorAll('.mode-choice');
+const telegram = window.Telegram?.WebApp;
+const STORAGE_KEY = 'kashchenko_standings_v1';
+const defaultGround = 603;
+const defaultBounds = [150, 1130];
+const artScale = .68;
+const bodyScale = artScale / .89;
+const MAX_FIGHTER_GAP = 1080;
+const cam = { x: 0, y: 0, zoom: 1 };
+let showHitboxes = new URLSearchParams(location.search).has('hitboxes');
+let hitstop = 0;
+let lastLeftTap = -99;
+let lastRightTap = -99;
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+const keys = new Set();
+const pointers = new Map();
+const limbKeys = {KeyA:'lp', KeyS:'rp', KeyZ:'lk', KeyX:'rk'};
+const damage = {200:57, 220:117, 230:91, 250:53, 260:100, 270:90};
+const ROSTER = {
+  flint: {
+    name:'Патлач', genitive:'Патлача', maxHp:1000, speed:6, blockSpeed:3.7, jump:-13.8,
+    thumb:'assets/characters/flint/flint-9000-2.png', rebound:false, cpu:'rushdown', cpuActions:[220,220,200,250,260],
+    body:{ halfW:78, standH:405, crouchH:255, push:72 },
+  },
+  brick: {
+    name:'Озон', genitive:'Озона', maxHp:1000, speed:5.8, blockSpeed:3.5, jump:-13.2,
+    thumb:'assets/characters/brick/brick-9000-2.png', rebound:true, cpu:'turtle', cpuActions:[220,220,200,250],
+    body:{ halfW:88, standH:412, crouchH:260, push:80 },
+  },
+  urban: {
+    name:'Урбан', genitive:'Урбана', maxHp:1100, speed:5.2, blockSpeed:3.3, jump:-12.6,
+    thumb:'assets/characters/urban/urban-9000-2.png', rebound:true, cpu:'trickster', cpuActions:[200,220,230,250,260],
+    damage:{200:60, 230:105},
+    body:{ halfW:102, standH:405, crouchH:235, push:92 },
+  },
+};
+const CPU_PROFILES = {
+  rushdown: { chainW:30, zone:{ close:{step:14,jab:16,mid:15,low:10,super:8,jump:7,back:0,block:18},
+                                  mid:{step:16,jab:11,mid:13,low:8,super:12,jump:11,back:2,block:14},
+                                  far:{step:22,jab:5,mid:9,low:4,super:14,jump:8,back:0,block:9} }, drift:'in' },
+  turtle:   { chainW:10, zone:{ close:{step:4,jab:8,mid:10,low:6,super:2,jump:3,back:16,block:30},
+                                  mid:{step:10,jab:12,mid:12,low:8,super:4,jump:5,back:8,block:24},
+                                  far:{step:18,jab:6,mid:9,low:5,super:4,jump:4,back:6,block:14} }, drift:'out' },
+  trickster:{ chainW:34, zone:{ close:{step:10,jab:12,mid:10,low:12,super:6,jump:16,back:6,block:16},
+                                  mid:{step:12,jab:9,mid:11,low:12,super:9,jump:16,back:8,block:12},
+                                  far:{step:16,jab:5,mid:8,low:9,super:10,jump:12,back:10,block:10} }, drift:'mix' },
+  zoner:    { chainW:14, zone:{ close:{step:3,jab:6,mid:8,low:5,super:2,jump:4,back:22,block:22},
+                                  mid:{step:8,jab:10,mid:10,low:7,super:5,jump:9,back:14,block:16},
+                                  far:{step:20,jab:9,mid:11,low:6,super:6,jump:6,back:4,block:12} }, drift:'out' },
+};
+const CPU_CHAINS = {
+  rushdown:[[200,220],[220,250,'m:230|200'],[250,220,220]],
+  turtle:[[121,'m:220|200'],[150,200],[200,200]],
+  trickster:[['m:250|260',220,'m:50|11'],[200,'m:220|250'],[50,250,'m:220|200']],
+  zoner:[[200,220],[220,'m:200|250']],
+};
+function cpuTier(){ return (mode==='tournament' && tournament.active) ? Math.min(2, tournament.stage-1) : 1; }
+function cpuCfg(){ return TOURNAMENT.ai[cpuTier()] || TOURNAMENT.ai[1]; }
+function cpuReactFrames(){ const c=cpuCfg().react; return c[0]+Math.floor(Math.random()*(c[1]-c[0]+1)); }
+function cpuWeighted(cands, bias){ const pool=[]; for (const k of Object.keys(cands)){ const w=(cands[k]||0)+(bias[k]||0); if (w>0) pool.push([k,w]); } if (!pool.length) return null; let t=0; for (const p of pool) t+=p[1]; let r=Math.random()*t; for (const p of pool){ r-=p[1]; if (r<0) return p[0]; } return pool[0][0]; }
+function cpuClassify(code){ return code===50 ? 'jump' : (code===250||code===260) ? 'kick' : (code===200) ? 'jab' : 'other'; }
+function cpuSpamBoost(f, cfg, bias){ if (!f._rep) return; const t = f._lastCode ? cpuClassify(f._lastCode) : null; if (t === 'kick') { f.wantLowBlock = 16; bias.crouch = (bias.crouch || 0) + 40; } if (t === 'jump'){ bias.mid = (bias.mid || 0) + 30; bias.super = (bias.super || 0) + 10; } if (t === 'jab') bias.block = (bias.block || 0) + 14; }
+const LOCATIONS = {
+  park: {
+    name:'Кащенко',
+    headerTitle:'Напротив Кащенко',
+    sub:'Лесная поляна и зрители',
+    thumb:'assets/locations/park/park-0-0.jpg',
+    hasChase:true,
+    drawAmbient: drawParkCrowd,
+    world: { minX: -247, minY: -32, maxX: 1527, maxY: 855 },
+    bounds: [-60, 1340],
+    layers:[
+      {key:'park-0-0', x:-247, y:-32},
+      {key:'park-1-0', x:228, y:182},
+    ],
+    particles:['#bb6f29a8', '#e5af49a8'],
+  },
+  peno: {
+    name:'Пено',
+    sub:'Озеро, сосны и рыбак',
+    thumb:'assets/locations/peno/peno-0-0.jpg',
+    hasChase:false,
+    drawAmbient: drawPenoBoat,
+    world: { minX: 0, minY: 0, maxX: 1280, maxY: 720 },
+    bounds: [85, 1195],
+    layers:[
+      {key:'peno-0-0', x:0, y:0},
+    ],
+    particles:['#fff4cc78', '#b8e4fa70'],
+  },
+  ozon: {
+    name:'Хата Озона',
+    sub:'Обои, шарики и телек',
+    thumb:'assets/locations/ozon/ozon-0-0.jpg',
+    ground: 646,
+    world: { minX: 0, minY: 0, maxX: 1280, maxY: 720 },
+    bounds: [130, 1110],
+    hasChase:false,
+    drawAmbient: drawOzonRoom,
+    layers:[
+      {key:'ozon-0-0', x:0, y:0},
+    ],
+    particles:['#fff6d870', '#dcebff68'],
+  },
+};
+
+const TOURNAMENT = {
+  stages: 2,
+  locationOrder: ['park', 'peno', 'ozon'],
+  ai: [
+    { react:[18,25], err:0.45, chain:2, spam:5, cadence:16, blockPct:30 },
+    { react:[12,16], err:0.25, chain:3, spam:4, cadence:12, blockPct:40 },
+    { react:[7,10], err:0.08, chain:4, spam:2, cadence:9, blockPct:48 },
+  ],
+  continueSeconds: 10,
+  intermissionSeconds: 3,
+  winPoints: 3,
+  finalMessage: 'Чемпион Кащенко',
+};
+
+function shuffle(items) {
+  const out = items.slice();
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+function tournamentLocationsFor(count) {
+  const out = [];
+  let prev = null;
+  const pool = shuffle(TOURNAMENT.locationOrder);
+  for (let i = 0; i < count; i++) {
+    let pick = pool[i % pool.length];
+    if (pick === prev) pick = pool[(i + 1) % pool.length];
+    out.push(pick);
+    prev = pick;
+  }
+  return out;
+}
+
+function currentGround() {
+  return LOCATIONS[selectedLocation]?.ground ?? defaultGround;
+}
+
+function currentBounds() {
+  const loc = LOCATIONS[selectedLocation];
+  if (!loc) return defaultBounds;
+  if (loc.bounds) return loc.bounds;
+  return [loc.world.minX + 150, loc.world.maxX - 150];
+}
+
+function updateCamera(instant = false) {
+  const a = fighters[0], b = fighters[1];
+  const midX = (a.x + b.x) / 2;
+  const dist = Math.abs(a.x - b.x);
+  const loc = LOCATIONS[selectedLocation];
+  const w = loc.world;
+
+  const maxZoom = selectedLocation === 'park' ? 1.26 : 1.24;
+  const zoomT = Math.max(0, Math.min(1, (680 - dist) / (680 - 280)));
+  const targetZoom = 1.0 + zoomT * (maxZoom - 1.0);
+
+  cam.zoom += (targetZoom - cam.zoom) * (instant ? 1 : 0.12);
+
+  const viewW = 1280 / cam.zoom;
+  const viewH = 720 / cam.zoom;
+
+  const targetX = Math.max(w.minX, Math.min(w.maxX - viewW, midX - viewW / 2));
+  const minJumpY = Math.min(a.y, b.y);
+  const baseY = 720 - viewH;
+  const targetY = Math.max(w.minY, Math.min(w.maxY - viewH, baseY + minJumpY * 0.25));
+
+  cam.x += (targetX - cam.x) * (instant ? 1 : 0.16);
+  cam.y += (targetY - cam.y) * (instant ? 1 : 0.16);
+
+  cam.x = Math.max(w.minX, Math.min(w.maxX - viewW, cam.x));
+  cam.y = Math.max(w.minY, Math.min(w.maxY - viewH, cam.y));
+}
+const selected = ['urban', 'brick'];
+let selectedLocation = 'park';
+let overlayStep = 'fighter';
+let mode = 'versus';
+const tournamentSession = { active:false, stage:0, hero:null, opponents:[], locations:[], beaten:[], score:0, continueLeft:0, intermissionTimer:0, aiTier:0 };
+const tournament = tournamentSession;
+let standings = loadStandings();
+let resetTimer = 0;
+let stageTimer = 0;
+let stageCueTimer = 0;
+let countdownStep = -1;
+let countdownBase = 0;
+let stageAdvance = null;
+let fighters, ticks, chase, cooldown, sparks, running, ko;
+const crowd = [
+  // Centers and upper-body bounds in the original park background.
+  {x:368, top:266, bottom:408, radius:47},
+  {x:461, top:352, bottom:437, radius:37},
+  {x:587, top:270, bottom:415, radius:50},
+  {x:674, top:270, bottom:414, radius:35},
+  {x:761, top:273, bottom:415, radius:41},
+  {x:1029, top:270, bottom:407, radius:47},
+  {x:1115, top:293, bottom:418, radius:30},
+  {x:1195, top:274, bottom:419, radius:35},
+  {x:1285, top:272, bottom:415, radius:43},
+  {x:1458, top:370, bottom:464, radius:50},
+];
+const crowdCanvas = document.createElement('canvas');
+crowdCanvas.width = 1280;
+crowdCanvas.height = 210;
+const crowdContext = crowdCanvas.getContext('2d');
+let crowdFrame = -1;
+const boatMask = new Path2D();
+boatMask.rect(0,0,1280,720);
+boatMask.moveTo(992,250);
+boatMask.lineTo(1018,250);
+boatMask.lineTo(1040,427);
+boatMask.lineTo(1008,427);
+boatMask.lineTo(998,330);
+boatMask.closePath();
+
+function emptyStandings() {
+  const out = {};
+  for (const id of Object.keys(ROSTER)) {
+    out[id] = { fights:0, wins:0, losses:0, draws:0, titles:0, points:0 };
+  }
+  return out;
+}
+
+function loadStandings() {
+  const base = emptyStandings();
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return base;
+    const parsed = JSON.parse(raw);
+    for (const id of Object.keys(base)) {
+      const row = parsed?.[id];
+      if (!row || typeof row !== 'object') continue;
+      for (const k of Object.keys(base[id])) {
+        const val = Number(row[k]);
+        if (Number.isFinite(val) && val >= 0) base[id][k] = Math.floor(val);
+      }
+    }
+  } catch {}
+  return base;
+}
+
+function saveStandings() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(standings)); } catch {}
+}
+
+function getOpponents(heroId) {
+  return Object.keys(ROSTER).filter(id => id !== heroId);
+}
+
+function syncModeUi() {
+  const isTour = mode === 'tournament';
+  const isLoc = overlayStep === 'location';
+  if (!start.disabled) {
+    picker.hidden = isLoc || (isTour && tournament.active);
+    locPicker.hidden = isTour || !isLoc;
+  }
+  if (isTour) {
+    const opps = tournament.active ? tournament.opponents : getOpponents(selected[0]);
+    const r = tournament.active ? tournament.stage - 1 : 0;
+    selected[1] = opps[r] || selected[1];
+    if (!running) {
+      const fs = tournament.active ? `Этап ${r + 1}/${opps.length}` : 'Начать турнир';
+      start.textContent = overlayStep === 'intermission' ? 'Дальше'
+        : overlayStep === 'continue' ? 'Продолжить (этап заново)'
+        : overlayStep === 'victory' ? 'Главное меню'
+        : fs;
+    }
+  } else if (!running) {
+    start.textContent = isLoc ? 'Начать бой' : 'Выбрать арену';
+  }
+  for (const card of locGrid.querySelectorAll('.loc-card')) {
+    card.setAttribute('aria-pressed', String(card.dataset.location === selectedLocation));
+  }
+  for (const card of mkGrid.querySelectorAll('.mk-card')) {
+    const id = card.dataset.fighter;
+    const isP1 = selected[0] === id;
+    card.classList.toggle('is-p1', isP1);
+    card.setAttribute('aria-pressed', String(isP1));
+    const tags = card.querySelector('.mk-tags');
+    tags.textContent = '';
+    if (isP1) {
+      const t = document.createElement('span');
+      t.className = 'mk-tag mk-tag-p1';
+      t.textContent = '1P';
+      tags.append(t);
+    }
+  }
+}
+
+function syncMatchupText(preserveMessage = false) {
+  const [a, b] = selected.map(id => ROSTER[id]);
+  const loc = LOCATIONS[selectedLocation];
+  const onMap = !stageScreen.hidden || running || Boolean(ko);
+  arenaEl.setAttribute('aria-label', onMap ? loc.name : 'Арена');
+  if (headerTitle) {
+    headerTitle.textContent = onMap ? (loc.headerTitle || loc.name) : '';
+    headerTitle.hidden = !onMap;
+  }
+  if (mode === 'tournament') {
+    matchup.textContent = onMap
+      ? `Турнир · ${a.name} · ${b.name}`
+      : `Турнир · ${a.name}`;
+  } else {
+    matchup.textContent = onMap && mode === 'training'
+      ? `Тренировка · ${a.name} · ${b.name}`
+      : `${a.name} · ${b.name}`;
+  }
+  locMatchup.textContent = mode === 'tournament'
+    ? `Турнир: ${a.name} против всех`
+    : `${a.name} против ${b.genitive}`;
+  if (!preserveMessage) {
+    if (overlayStep === 'location') {
+      message.textContent = 'Выбери арену';
+    } else if (!running && !tournament.active) {
+      message.textContent = mode === 'tournament'
+        ? `Турнир: ${a.name} против всех`
+        : `${a.name} против ${b.genitive}`;
+    }
+  }
+}
+
+function renderStandings(statusText) {
+  const rows = Object.keys(ROSTER)
+    .map(id => ({ id, spec: ROSTER[id], stat: standings[id] }))
+    .sort((a, b) =>
+      b.stat.points - a.stat.points ||
+      b.stat.titles - a.stat.titles ||
+      b.stat.wins - a.stat.wins
+    );
+  const totalFights = rows.reduce((sum, r) => sum + r.stat.fights, 0);
+  standingsBody.textContent = '';
+  rows.forEach((row, idx) => {
+    const tr = document.createElement('tr');
+    if (row.id === selected[0]) tr.className = 'is-active';
+
+    const rankTd = document.createElement('td');
+    if (idx === 0 && row.stat.points > 0) rankTd.className = 'rank-top';
+    rankTd.textContent = String(idx + 1);
+
+    const nameTh = document.createElement('th');
+    nameTh.scope = 'row';
+    const wrap = document.createElement('div');
+    wrap.className = 'fighter-cell';
+    const img = document.createElement('img');
+    img.src = row.spec.thumb;
+    img.alt = '';
+    img.width = 28;
+    img.height = 28;
+    const span = document.createElement('span');
+    span.textContent = row.spec.name;
+    wrap.append(img, span);
+    nameTh.append(wrap);
+
+    const nums = [row.stat.fights, row.stat.wins, row.stat.losses, row.stat.titles, row.stat.points];
+    tr.append(rankTd, nameTh, ...nums.map(n => {
+      const td = document.createElement('td');
+      td.textContent = String(n);
+      return td;
+    }));
+    standingsBody.append(tr);
+  });
+  standingsStatus.textContent = statusText || (totalFights === 0
+    ? 'Пока 0 боёв: сыграй бой или турнир (победа +3, ничья +1, титул +2)'
+    : 'Победа +3 · Ничья +1 · Титул турнира +2');
+}
+
+function recordMatchResult(leftId, rightId, leftHp, rightHp, tournamentWinnerId) {
+  if (mode === 'training') return;
+  const mirror = leftId === rightId;
+  if (leftHp === rightHp) {
+    standings[leftId].fights++;
+    standings[leftId].draws++;
+    standings[leftId].points += 1;
+    if (!mirror) {
+      standings[rightId].fights++;
+      standings[rightId].draws++;
+      standings[rightId].points += 1;
+    }
+  } else {
+    const leftWon = leftHp > rightHp;
+    const winId = leftWon ? leftId : rightId;
+    const loseId = leftWon ? rightId : leftId;
+    if (mirror) {
+      standings[leftId].fights++;
+      if (leftWon) { standings[leftId].wins++; standings[leftId].points += 3; }
+      else standings[leftId].losses++;
+    } else {
+      standings[winId].fights++;
+      standings[winId].wins++;
+      standings[winId].points += 3;
+      standings[loseId].fights++;
+      standings[loseId].losses++;
+    }
+  }
+  if (tournamentWinnerId) {
+    standings[tournamentWinnerId].titles++;
+    standings[tournamentWinnerId].points += 2;
+  }
+  saveStandings();
+  renderStandings();
+}
+
+function held(code) {
+  return keys.has(code) || [...pointers.values()].includes(code);
+}
+
+function fighter(name, x, facing) {
+  const spec = ROSTER[name];
+  return {name, x, facing, hp:spec.maxHp, maxHp:spec.maxHp, y:0, vy:0, action:0, time:0,
+    attack:0, connected:false, stun:0, knock:0, block:false, crouch:false, dash:null, rebound:0, series:0, lastHit:-200,
+    energy:0, mem:[], react:0, breathe:0, chain:[], chainIdx:0, _cd:Math.floor(Math.random()*7), _pa:0, _rep:0, _lastCode:0, wantLowBlock:0, cpu:false};
+}
+
+function reset() {
+  fighters = [fighter(selected[0],410,1), fighter(selected[1],870,-1)];
+  fighters[1].cpu = true;
+  ticks = 0;
+  chase = -1;
+  cooldown = 0;
+  sparks = [];
+  ko = null;
+  hitstop = 0;
+  lastLeftTap = -99;
+  lastRightTap = -99;
+  cam.x = 0; cam.y = 0; cam.zoom = 1;
+  updateCamera(true);
+}
+
+function move(f, action) {
+  if (f.action === action) return;
+  f.action = action;
+  f.time = 0;
+}
+
+function framesFor(name, action) {
+  return animations[name][action] || animations[name][0];
+}
+
+function frameAt(frames, time, loop) {
+  if (loop && frames.every(frame => frame.time > 0)) {
+    time %= frames.reduce((sum, frame) => sum + frame.time, 0);
+  }
+  for (const frame of frames) {
+    if (frame.time < 0 || time < frame.time) return frame;
+    time -= frame.time;
+  }
+  return frames.at(-1);
+}
+
+function resolveAttack(f, limb) {
+  const forward = (Number(held('ArrowRight')) - Number(held('ArrowLeft'))) === f.facing;
+  if (limb === 'lp') return forward ? 230 : 200;
+  if (limb === 'rp') return 220;
+  if (limb === 'lk') return 250;
+  if (limb === 'rk') return held('ArrowDown') ? 250 : 260;
+  return 200;
+}
+
+function attack(f, action) {
+  const resolved = animations[f.name][action] ? action : 220;
+  const cancelToDash = resolved === 230 && (f.attack === 200 || f.attack === 250) && f.connected;
+  if (f.stun || f.y || (f.attack && !cancelToDash)) return;
+  if (f.dash && (f.dash.back || f.dash.ticks > 8)) return;
+  if (f.cpu && resolved === 230 && f.energy < 60) { attack(f, 220); return; }
+  if (f.cpu && resolved === 230) f.energy -= 60;
+  f.dash = null;
+  f.attack = resolved;
+  f.connected = false;
+  f.block = false;
+  f.crouch = false;
+  move(f, resolved);
+  audio.playSwing(resolved === 220 || resolved === 230 || resolved === 260 || resolved === 270);
+}
+
+function inputPlayer(f) {
+  const spec = ROSTER[f.name];
+  const horizontal = Number(held('ArrowRight')) - Number(held('ArrowLeft'));
+  f.block = held('Space') || horizontal === -f.facing;
+  f.crouch = held('ArrowDown') && !f.y;
+  if (held('ArrowUp') && !f.y && !f.crouch) f.vy = spec.jump;
+  if (!f.crouch) f.x += horizontal * (f.block ? spec.blockSpeed : spec.speed);
+  return f.y ? 50 : f.block && (held('Space') || f.crouch) ? (f.crouch ? 131 : 121) :
+    f.crouch ? 11 : horizontal ? (f.block ? 21 : 20) : 0;
+}
+
+function inputCpu(f, enemy) {
+  if (mode === 'training') { f.block = false; f.crouch = false; return 0; }
+  const spec = ROSTER[f.name];
+  const prof = CPU_PROFILES[spec.cpu] || CPU_PROFILES.rushdown;
+  const cfg = cpuCfg();
+  const d = Math.abs(f.x - enemy.x);
+  const zone = d < 155 ? 'close' : d < 250 ? 'mid' : 'far';
+
+  // --- 3. reaction buffer: bot "notices" enemy attack start only after N frames
+  if (enemy.attack > 0 && !f._rn) { f._rn = 1; f.react = cpuReactFrames(); }
+  if (!enemy.attack) { f._rn = 0; f.react = 0; }
+  if (f.react > 0) f.react--;
+  const reacting = enemy.attack > 0 && f.react > 0;
+
+  // --- 5. spam memory: count each new attack start (consecutive same move repeats)
+  if (enemy.attack > 0) {
+    if (!f._pa) { // first frame of this attack burst
+      f._rep = (f._lastCode === enemy.attack) ? (f._rep || 0) + 1 : 1;
+      f._lastCode = enemy.attack;
+    }
+  }
+  if (!enemy.attack) f._pa = 0; else f._pa = 1;
+
+  // --- 7. breathing: short neutral pauses
+  if (f.breathe > 0) { f.breathe--; cpuFootwork(f, prof, d); return 0; }
+
+  // --- 2+3. delayed, error-prone block decision
+  f.block = false; f.crouch = false;
+  const turtleUp = prof === CPU_PROFILES.turtle;
+  if (enemy.attack > 0 && d < 245 && !reacting && !f.attack) {
+    const want = Math.random() * 100 < (prof.zone[zone].block || 18) * (f.hp < f.maxHp * 0.35 ? (turtleUp ? 1.9 : prof === CPU_PROFILES.zoner ? 1.2 : 1) : 1);
+    if (want && Math.random() >= cfg.err) {
+      f.block = true;
+      const low = enemy.attack === 250 || enemy.attack === 260 || f.wantLowBlock > 0;
+      const crouchBoost = f.wantLowBlock > 0 || (bias.crouch || 0) > 0;
+      f.crouch = crouchBoost ? (Math.random() < 0.9) : (low ? (Math.random() < 0.74) : (Math.random() < 0.26));
+      // error: misread high/low switch
+      if (low && Math.random() < cfg.err) f.crouch = false;
+      f.block = f.crouch ? true : f.block;
+      if (f.crouch) return 121;
+      return 150;
+    }
+  }
+  if (f.wantLowBlock > 0) f.wantLowBlock--;
+
+  // --- 6. HP / energy tactics
+  const botLow = f.hp < f.maxHp * 0.35;
+  const youLow = enemy.hp < enemy.maxHp * 0.3;
+  const bias = {};
+  if (botLow) { if (prof === CPU_PROFILES.turtle) { bias.block = 20; bias.back = 18; } else if (prof === CPU_PROFILES.zoner) { bias.back = 18; bias.jump = 8; } else { bias.step = 16; bias.super = 10; } }
+  if (youLow) { bias.jab = 12; bias.mid = 14; bias.step = 10; }
+  if (f.energy >= 60) bias.super = (bias.super || 0) + 22;
+  if (f._rep >= cfg.spam) { cpuSpamBoost(f, cfg, bias); }
+  const pick = prof.zone[zone];
+
+  // --- 4. micro-chains: advance or start
+  const cadence = cfg.cadence + f._cd;
+  const every = d < 150 ? Math.max(4, Math.floor(cadence / 2)) : cadence;   // pressure when close
+  if (!f.attack && ticks % every === 0) {
+    let act = null;
+    if (f.chain.length && f.chainIdx < f.chain.length) {
+      act = cpuChainStep(f, cfg);
+    } else {
+      f.chain = [];
+      if (Math.random() < (prof.chainW / 100)) {
+        const pool = CPU_CHAINS[spec.cpu] || CPU_CHAINS.rushdown;
+        f.chain = pool[Math.floor(Math.random() * pool.length)].slice();
+        f.chainIdx = 0;
+        act = cpuChainStep(f, cfg);
+        f.breathe = 0;
+      }
+      if (!act && Math.random() < 0.2) { f.breathe = 16 + Math.floor(Math.random()*33); cpuFootwork(f, prof, d); return 0; }
+    }
+    if (act) { commitCpuAct(f, act, spec); return 200; }
+
+    // --- 2. weighted single action by zone
+    const key = cpuWeighted(pick, bias);
+    if (key) {
+      const code = key === 'super' ? 230 : (key === 'jab') ? 200 : (key === 'mid') ? 220 : (key === 'low') ? (spec.cpuActions.includes(250) ? 250 : 260) : key === 'jump' ? 50 : null;
+      if (key === 'step') { f.x += (spec.speed * .6) * f.facing; return 20; }
+      if (key === 'back') { f.x -= (spec.speed * .45) * f.facing; return 20; }
+      if (key === 'jump') { if (!f.y && !f.vy) { f.vy = spec.jump; f.crouch = false; } return 50; }
+      if (key === 'crouch') { f.crouch = true; return 11; }
+      if (key === 'block') { f.block = true; return Math.random() < 0.3 ? 121 : 150; }
+      if (key === 'super' && f.energy < 60) return 20;
+      commitCpuAct(f, code !== null ? code : spec.cpuActions[Math.floor(Math.random()*spec.cpuActions.length)], spec);
+      return 200;
+    }
+  }
+
+  // --- 2. keep distance per archetype (footwork when not attacking)
+  cpuFootwork(f, prof, d);
+  return 20;
+}
+
+function cpuFootwork(f, prof, d) {
+  const spec = ROSTER[f.name];
+  const s = spec.speed;
+  if (prof.drift === 'in') {
+    if (d > 135) { f.x += (s * .75) * f.facing; }           // close hard until near
+    else if (d < 102) { f.x -= (s * .3) * f.facing; }        // don't hug
+  } else if (prof.drift === 'out') {
+    if (d < 155) { f.x -= (s * .55) * f.facing; }            // keep distance
+    else if (d > 290) { f.x += (s * .3) * f.facing; }        // don't escape the screen
+  } else if (prof.drift === 'mix') {
+    if (d > 190 && Math.random() < .6) { f.x += (s * .5) * f.facing; }
+    else if (d < 120 && Math.random() < .5) { f.x -= (s * .4) * f.facing; }
+  }
+}
+
+function cpuChainStep(f, cfg) {
+  const raw = f.chain[f.chainIdx++];
+  if (raw === 'mix' || (typeof raw === 'string' && raw.startsWith('m:'))) {
+    const opts = (raw === 'mix') ? [250,220] : raw.slice(2).split('|').map(Number);
+    return opts[Math.random() < 0.5 + cfg.err * 0.5 ? 0 : 1];
+  }
+  if (typeof raw === 'string') return Number(raw);
+  return raw;
+}
+
+function commitCpuAct(f, act, spec) {
+  if (act === 230 && f.energy < 60) { attack(f, 220); return; }
+  if (f.crouch && act === 250) f.wantLowBlock = 0;
+  attack(f, act);
+}
+
+function advance(f, enemy, cpu) {
+  f.rebound = Math.max(0, f.rebound-1);
+  if (!f.attack && !f.dash) f.facing = enemy.x >= f.x ? 1 : -1;
+  if (f.y || f.vy) {
+    f.y = Math.min(0, f.y + f.vy);
+    f.vy = f.y ? f.vy + .62 : 0;
+  }
+  if (f.stun) {
+    f.dash = null;
+    f.stun--;
+    f.x += f.knock;
+    f.knock *= .86;
+  } else if (f.attack) {
+    const duration = framesFor(f.name,f.attack).reduce((sum,frame)=>sum+Math.max(1,frame.time),0);
+    if (f.attack === 230 && f.time < 14) f.x += f.facing * 8;
+    if (f.time >= duration) {
+      f.attack = 0;
+      move(f,0);
+    }
+  } else if (f.dash) {
+    const spec = ROSTER[f.name];
+    f.x += f.dash.dir * spec.speed * (f.dash.back ? 1.85 : 2.15);
+    f.dash.ticks--;
+    f.block = false;
+    f.crouch = false;
+    if (f.dash.ticks <= 0) {
+      f.dash = null;
+      move(f, 0);
+    } else {
+      move(f, f.dash.back ? 21 : 20);
+    }
+  } else {
+    const next = cpu ? inputCpu(f,enemy) : inputPlayer(f);
+    if (!f.attack && !f.dash) move(f,next);
+  }
+  f.time++;
+}
+
+function bodyMetrics(f) {
+  const b = ROSTER[f.name].body;
+  return {
+    halfW: b.halfW * bodyScale,
+    standH: b.standH * bodyScale,
+    crouchH: b.crouchH * bodyScale,
+    push: b.push * bodyScale,
+  };
+}
+
+function hurtBox(f) {
+  const b = bodyMetrics(f);
+  const g = currentGround();
+  const h = f.crouch ? b.crouchH : b.standH;
+  return {
+    left: f.x - b.halfW,
+    right: f.x + b.halfW,
+    top: g + f.y - h,
+    bottom: g + f.y,
+  };
+}
+
+function hitBox(f) {
+  if (!f.attack || f.connected) return null;
+  const frame = frameAt(framesFor(f.name,f.action),f.time,false);
+  if (!frame.box) return null;
+  const [left,top,right,bottom]=frame.box;
+  const x1=f.x+(left+frame.x)*artScale*f.facing;
+  const x2=f.x+(right+frame.x)*artScale*f.facing;
+  const g = currentGround();
+  return {left:Math.min(x1,x2), right:Math.max(x1,x2),
+    top:g+f.y+(top+frame.y)*artScale, bottom:g+f.y+(bottom+frame.y)*artScale};
+}
+
+function drawDebugBoxes() {
+  ctx.save();
+  for (const f of fighters) {
+    const hb = hurtBox(f);
+    ctx.strokeStyle = f.crouch ? '#4aa8ff' : '#45e575';
+    ctx.lineWidth = 2.5;
+    ctx.fillStyle = f.crouch ? 'rgba(74,168,255,0.12)' : 'rgba(69,229,117,0.12)';
+    ctx.fillRect(hb.left, hb.top, hb.right - hb.left, hb.bottom - hb.top);
+    ctx.strokeRect(hb.left, hb.top, hb.right - hb.left, hb.bottom - hb.top);
+
+    const ab = hitBox(f);
+    if (ab) {
+      ctx.strokeStyle = '#ff3d3d';
+      ctx.fillStyle = 'rgba(255,61,61,0.22)';
+      ctx.fillRect(ab.left, ab.top, ab.right - ab.left, ab.bottom - ab.top);
+      ctx.strokeRect(ab.left, ab.top, ab.right - ab.left, ab.bottom - ab.top);
+    }
+  }
+  ctx.restore();
+}
+
+function strike(f, victim, box, action) {
+  if (!box) return;
+  const hb = hurtBox(victim);
+  if (box.right < hb.left || box.left > hb.right ||
+      box.bottom < hb.top || box.top > hb.bottom) return;
+  const blocked = victim.block && !victim.attack && !victim.y && (action !== 250 || victim.crouch);
+  const hitDamage = ROSTER[f.name].damage?.[action] ?? damage[action];
+  victim.hp = Math.max(0,victim.hp-(blocked ? 4 : hitDamage));
+  victim.knock = f.facing*(blocked ? 3 : 9);
+  victim.stun = blocked ? 9 : 13;
+  victim.attack = 0;
+  victim.dash = null;
+  if (blocked && ROSTER[victim.name].rebound) victim.rebound = 38;
+  move(victim,blocked ? 150 : 5000);
+  f.connected = true;
+
+  const [minX, maxX] = currentBounds();
+  if (victim.x <= minX + 4 || victim.x >= maxX - 4) {
+    f.knock = -f.facing * (blocked ? 3.5 : 4.5);
+  }
+
+  if (!blocked) {
+    victim.series = 0;
+    f.series = ticks-f.lastHit <= 120 ? f.series+1 : 1;
+    f.lastHit = ticks;
+    if (f.cpu) f.energy = Math.min(100, f.energy + 12);
+    if (LOCATIONS[selectedLocation].hasChase && f.series >= 3 && ticks >= cooldown) {
+      chase = ticks;
+      cooldown = ticks+720;
+      f.series=0;
+      audio.playChase();
+    }
+  }
+  const hitX = (Math.max(box.left, hb.left) + Math.min(box.right, hb.right)) / 2;
+  const hitY = (Math.max(box.top, hb.top) + Math.min(box.bottom, hb.bottom)) / 2;
+  sparks.push({x:hitX,y:hitY,age:0,blocked});
+  audio.playHit(hitDamage >= 90, blocked);
+  hitstop = !victim.hp ? 9 : blocked ? 4 : (hitDamage >= 90 ? 7 : 4);
+}
+
+function resetTournamentSession() {
+  tournament.active=false; tournament.stage=0; tournament.hero=null;
+  tournament.opponents=[]; tournament.locations=[]; tournament.beaten=[];
+  tournament.score=0; tournament.continueLeft=0; tournament.intermissionTimer=0; tournament.aiTier=0;
+}
+
+function beginTournament() {
+  resetTournamentSession();
+  tournament.active=true;
+  tournament.hero = selected[0];
+  const opps = shuffle(getOpponents(selected[0]));
+  tournament.opponents = opps;
+  tournament.locations = tournamentLocationsFor(opps.length);
+  tournament.stage = 1;
+  tournament.beaten = [];
+  tournament.score = 0;
+  tournament.aiTier = 0;
+  selected[1] = opps[0];
+  selectedLocation = tournament.locations[0];
+  audio.setLocation(selectedLocation);
+  syncMatchupText();
+}
+
+function advanceTournamentStage() {
+  if (!tournament.active) return;
+  tournament.intermissionTimer = 0;
+  tournament.stage++;
+  tournament.aiTier = Math.min(TOURNAMENT.ai.length - 1, tournament.stage - 1);
+  selected[1] = tournament.opponents[tournament.stage - 1];
+  selectedLocation = tournament.locations[tournament.stage - 1] || selectedLocation;
+  audio.setLocation(selectedLocation);
+  clearStageScreen();
+  clearInputs();
+  reset();
+  overlay.hidden = true;
+  overlayStep = 'fighter';
+  showTowerScreen();
+}
+
+function showTournamentIntermission() {
+  overlay.hidden = false;
+  overlayStep = 'intermission';
+  syncModeUi();
+  const next = tournament.stage;
+  const foes = tournament.opponents;
+  message.textContent =
+    `Этап ${tournament.stage} пройден · Следующий: ${ROSTER[foes[next]].name} · ${LOCATIONS[tournament.locations[next]].name}`;
+  start.textContent = 'Дальше';
+  tournament.intermissionTimer = TOURNAMENT.intermissionSeconds * 60;
+}
+
+function showTournamentContinue(opponentName) {
+  overlay.hidden = false;
+  overlayStep = 'continue';
+  syncModeUi();
+  message.textContent = `Продолжить? ${TOURNAMENT.continueSeconds}`;
+  start.textContent = 'Продолжить (этап заново)';
+  tournament.continueLeft = TOURNAMENT.continueSeconds * 60;
+  tournament.continueSec = TOURNAMENT.continueSeconds;
+}
+
+function showTournamentVictory(name) {
+  tournament.active = false;
+  overlayStep = 'victory';
+  overlay.hidden = false;
+  syncModeUi();
+  message.textContent = `${TOURNAMENT.finalMessage}: ${ROSTER[name].name}! · Очки: ${tournament.score}`;
+  start.textContent = 'Главное меню';
+}
+
+function restartCurrentStage() {
+  if (!tournament.active) return;
+  selected[1] = tournament.opponents[tournament.stage - 1];
+  selectedLocation = tournament.locations[tournament.stage - 1] || selectedLocation;
+  audio.setLocation(selectedLocation);
+  syncMatchupText();
+  clearStageScreen();
+  clearInputs();
+  reset();
+  overlay.hidden = true;
+  overlayStep = 'fighter';
+  showVsSplash();
+}
+
+function endTournamentSession() {
+  resetTournamentSession();
+  overlay.hidden = true;
+  overlayStep = 'fighter';
+  modeScreen.hidden = false;
+  modeChoices[0].focus();
+  syncModeUi();
+  syncMatchupText();
+}
+
+function finishMatch(a, b, draw, leftWon) {
+  audio.playCue(draw ? 360 : leftWon ? 620 : 280, draw ? 300 : leftWon ? 880 : 160, 0.22);
+
+  if (mode === 'tournament') {
+    if (draw) {
+      showTournamentContinue(ROSTER[b.name].name);
+    } else if (leftWon) {
+      tournament.beaten.push(b.name);
+      tournament.score += TOURNAMENT.winPoints;
+      const nextStage = tournament.stage + 1;
+      if (nextStage <= tournament.opponents.length) {
+        showTournamentIntermission();
+      } else {
+        showTournamentVictory(a.name);
+      }
+    } else {
+      showTournamentContinue(ROSTER[b.name].name);
+    }
+    syncMatchupText(true);
+    return;
+  } else {
+    recordMatchResult(a.name, b.name, a.hp, b.hp, null);
+    overlayStep = 'fighter';
+    syncModeUi();
+    if (draw) {
+      message.textContent='Ничья';
+    } else {
+      const winner=ROSTER[(leftWon?a:b).name].name;
+      message.textContent=a.name===b.name?`${winner} (${leftWon?'слева':'справа'}) победил`:`${winner} победил`;
+    }
+    start.textContent='Реванш';
+  }
+  overlay.hidden=false;
+  syncMatchupText(true);
+}
+
+function updateKo() {
+  if (!ko) return;
+  sparks = sparks.filter(spark => ++spark.age < 13);
+  const { winner, loser, leftWon } = ko;
+  winner.time++;
+
+  if (!ko.landed) {
+    const [minX, maxX] = currentBounds();
+    loser.x += ko.vx;
+    if (loser.x <= minX || loser.x >= maxX) {
+      loser.x = Math.max(minX, Math.min(maxX, loser.x));
+      ko.vx *= -.35;
+    }
+    ko.vx *= .985;
+    loser.y += loser.vy;
+    loser.vy += .56;
+    if (loser.y >= 0) {
+      loser.y = 0;
+      if (!ko.bounced && loser.vy > 3) {
+        ko.bounced = true;
+        loser.vy = -3.4;
+        ko.vx *= .45;
+        move(loser, 5150);
+        audio.playHit(false, true);
+      } else {
+        loser.vy = 0;
+        ko.vx = 0;
+        ko.landed = true;
+        move(winner, 180);
+        audio.playCue(leftWon ? 620 : 280, leftWon ? 880 : 160, 0.22);
+      }
+    }
+    loser.time++;
+    updateCamera();
+    return;
+  }
+
+  ko.layTicks++;
+  updateCamera();
+  if (ko.layTicks >= 120) {
+    ko = null;
+    finishMatch(fighters[0], fighters[1], false, leftWon);
+  }
+}
+
+function tickTournamentOverlay() {
+  if (mode !== 'tournament' || !tournament.active) return;
+  if (overlayStep === 'intermission') {
+    if (tournament.intermissionTimer > 0) {
+      tournament.intermissionTimer--;
+      if (tournament.intermissionTimer % 60 === 0) {
+        const nextIdx = tournament.stage;
+        message.textContent = `Этап ${tournament.stage} пройден · Следующий: ${ROSTER[tournament.opponents[nextIdx]]?.name ?? '—'} · ${LOCATIONS[tournament.locations[nextIdx]]?.name ?? '—'}`;
+      }
+    } else {
+      advanceTournamentStage();
+    }
+  } else if (overlayStep === 'continue') {
+    if (tournament.continueLeft > 0) {
+      tournament.continueLeft--;
+      const sec = Math.ceil((tournament.continueLeft + 1) / 60);
+      if (sec !== tournament.continueSec) {
+        tournament.continueSec = sec;
+        message.textContent = `Продолжить? ${sec}`;
+      }
+    } else {
+      endTournamentSession();
+    }
+  }
+}
+
+function update() {
+  ticks++;
+  if (mode === 'training') {
+    const [p, d] = fighters;
+    p.hp = p.maxHp;
+    d.hp = d.maxHp;
+  }
+  const [a,b]=fighters;
+  advance(a,b,false);
+  advance(b,a,true);
+  const gap = Math.abs(a.x-b.x);
+  const minGap = bodyMetrics(a).push + bodyMetrics(b).push;
+  if (gap < minGap && Math.abs(a.y-b.y)<95) {
+    const push=(minGap-gap)/2;
+    const sign = a.x <= b.x ? 1 : -1;
+    a.x-=push*sign;
+    b.x+=push*sign;
+  }
+  const [minX, maxX] = currentBounds();
+  for(const f of fighters) f.x=Math.max(minX,Math.min(maxX,f.x));
+  const spread = Math.abs(a.x - b.x);
+  if (spread > MAX_FIGHTER_GAP) {
+    const over = (spread - MAX_FIGHTER_GAP) / 2;
+    const sign = a.x <= b.x ? 1 : -1;
+    a.x += over * sign;
+    b.x -= over * sign;
+    for (const f of fighters) f.x = Math.max(minX, Math.min(maxX, f.x));
+  }
+  const boxA=hitBox(a);
+  const boxB=hitBox(b);
+  const actionA=a.attack;
+  const actionB=b.attack;
+  strike(a,b,boxA,actionA);
+  strike(b,a,boxB,actionB);
+  sparks = sparks.filter(spark => ++spark.age < 13);
+  updateCamera();
+  if (mode !== 'training' && (!a.hp || !b.hp || ticks>=3600)) {
+    running=false;
+    clearInputs();
+    const draw = a.hp===b.hp;
+    const leftWon = a.hp>b.hp;
+    if (draw) {
+      for (const f of fighters) {
+        f.attack=0;
+        f.y=0;
+        move(f,0);
+      }
+      finishMatch(a, b, true, false);
+      return;
+    }
+    const winner = leftWon ? a : b;
+    const loser = leftWon ? b : a;
+    winner.attack = 0;
+    winner.y = 0;
+    winner.vy = 0;
+    move(winner, 0);
+
+    loser.attack = 0;
+    loser.stun = 0;
+    loser.block = false;
+    loser.crouch = false;
+    const fly = !loser.hp;
+    const dir = loser.x >= winner.x ? 1 : -1;
+    loser.facing = -dir;
+    if (fly) {
+      move(loser, 5030);
+      loser.vy = -9.8;
+    } else {
+      loser.y = 0;
+      loser.vy = 0;
+      move(loser, 5150);
+      move(winner, 180);
+    }
+    ko = {
+      winner,
+      loser,
+      leftWon,
+      vx: fly ? dir * 7.8 : 0,
+      landed: !fly,
+      bounced: !fly,
+      layTicks: 0,
+    };
+  }
+}
+
+function drawSprite(key, x,y,scale=1,face=1,flip='') {
+  const data=sprites[key];
+  if (!data) return;
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.scale(scale*face*(flip.includes('H')?-1:1),scale*(flip.includes('V')?-1:1));
+  ctx.drawImage(data.image,-data.x,-data.y);
+  ctx.restore();
+}
+
+function drawFighter(f) {
+  const frame=frameAt(framesFor(f.name,f.action),f.time,!f.attack && !f.stun);
+  const shake = hitstop > 0 && f.stun ? Math.sin(hitstop * 2.4) * 5 * bodyScale : 0;
+  drawSprite(frame.key,f.x+shake+frame.x*f.facing*artScale,currentGround()+f.y+frame.y*artScale,artScale,f.facing,frame.flip);
+}
+
+function roundRectPath(x, y, w, h, r) {
+  const radius = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.arcTo(x + w, y, x + w, y + h, radius);
+  ctx.arcTo(x + w, y + h, x, y + h, radius);
+  ctx.arcTo(x, y + h, x, y, radius);
+  ctx.arcTo(x, y, x + w, y, radius);
+  ctx.closePath();
+}
+
+function drawHud(f, right) {
+  const portSize = 86;
+  const px = right ? 1280 - 18 - portSize : 18;
+  const py = 16;
+  const accent = right ? '#f2803f' : '#f3cb68';
+  const bx = right ? 698 : 112;
+  const bw = 470;
+  const by = 20;
+  const bh = 34;
+
+  // Portrait frame keeps faces crisp against both dark trees and bright sky.
+  ctx.save();
+  roundRectPath(px, py, portSize, portSize, 12);
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = '#0b100dd9';
+  ctx.stroke();
+  ctx.fillStyle = '#182119';
+  ctx.fill();
+
+  ctx.save();
+  roundRectPath(px + 3, py + 3, portSize - 6, portSize - 6, 9);
+  ctx.clip();
+  ctx.fillStyle = '#131b17';
+  ctx.fillRect(px + 3, py + 3, portSize - 6, portSize - 6);
+  drawSprite(f.name + '-9000-2', right ? px + portSize - 3 : px + 3, py + 3, (portSize - 6) / 100, right ? -1 : 1);
+  ctx.restore();
+
+  roundRectPath(px, py, portSize, portSize, 12);
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = accent;
+  ctx.stroke();
+
+  // HP bar track + remaining life bar.
+  roundRectPath(bx, by, bw, bh, 9);
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = '#0b100dd9';
+  ctx.stroke();
+  ctx.fillStyle = '#131b17f2';
+  ctx.fill();
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = '#8c9679';
+  ctx.stroke();
+
+  const innerX = bx + 4;
+  const innerY = by + 4;
+  const innerW = bw - 8;
+  const innerH = bh - 8;
+  roundRectPath(innerX, innerY, innerW, innerH, 6);
+  ctx.fillStyle = '#1e271f';
+  ctx.fill();
+
+  const ratio = Math.max(0, Math.min(1, f.hp / f.maxHp));
+  const lifeW = Math.round(innerW * ratio);
+  if (lifeW > 0) {
+    const fillX = right ? innerX : innerX + innerW - lifeW;
+    ctx.save();
+    roundRectPath(innerX, innerY, innerW, innerH, 6);
+    ctx.clip();
+    ctx.fillStyle = ratio > .3 ? '#f3cb68' : '#f2803f';
+    ctx.fillRect(fillX, innerY, lifeW, innerH);
+    ctx.fillStyle = '#fff6dc4d';
+    ctx.fillRect(fillX, innerY, lifeW, 5);
+    ctx.restore();
+  }
+
+  // Nameplate directly under the HP bar for high legibility on any backdrop.
+  const label = ROSTER[f.name].name.toUpperCase();
+  ctx.font = '800 22px system-ui, sans-serif';
+  const nw = Math.max(128, Math.ceil(ctx.measureText(label).width) + 28);
+  const nx = right ? 1168 - nw : 112;
+  const ny = 62;
+  const nh = 34;
+  roundRectPath(nx, ny, nw, nh, 8);
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = '#0b100dd9';
+  ctx.stroke();
+  ctx.fillStyle = '#131b17f2';
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = right ? '#f2803fc4' : '#f3cb68c4';
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#fff4d9';
+  ctx.fillText(label, nx + nw / 2, ny + nh / 2 + 1);
+  ctx.restore();
+}
+
+function drawClock() {
+  const cw = 96;
+  const ch = 76;
+  const cx = 640 - cw / 2;
+  const cy = 16;
+  const remaining = Math.max(0, 60 - Math.floor(ticks / 60));
+  const urgent = mode !== 'training' && remaining <= 10;
+
+  ctx.save();
+  roundRectPath(cx, cy, cw, ch, 12);
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = '#0b100dd9';
+  ctx.stroke();
+  ctx.fillStyle = '#131b17f2';
+  ctx.fill();
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = urgent ? '#f2803f' : '#f3cb68';
+  ctx.stroke();
+
+  ctx.font = mode === 'training' ? '900 44px system-ui, sans-serif' : '900 46px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = urgent ? '#f2803f' : '#fff4d9';
+  ctx.fillText(mode === 'training' ? '∞' : String(remaining), 640, cy + ch / 2 + 2);
+  ctx.restore();
+}
+
+function drawParkCrowd(seconds) {
+  if (reducedMotion.matches) return;
+  const frame = Math.floor(seconds*20);
+  if (frame !== crowdFrame) {
+    crowdFrame = frame;
+    const park = sprites['park-0-0'].image;
+    crowdContext.clearRect(0,0,1280,210);
+    crowd.forEach(({x,top,bottom,radius}, index) => {
+      const time = frame/20;
+      const sway = Math.sin(time*(1.55+index*.13)+index*2.1)*2.1;
+      const nod = Math.sin(time*3.1+index*1.7)*(1+Math.sin(time*.7+index))*.9;
+      const steps = 10;
+
+      // Move the head and shoulders while keeping the edges of each patch fixed.
+      for (let row=0; row<steps; row++) {
+        const start = row/steps;
+        const end = (row+1)/steps;
+        const y = top + (bottom-top)*start;
+        const height = (bottom-top)/steps;
+        const from = y-260 + nod*Math.sin(Math.PI*start);
+        const to = y+height-260 + nod*Math.sin(Math.PI*end);
+        const shift = sway*Math.sin(Math.PI*(start+end)/2);
+        const screenX = x-247;
+        crowdContext.drawImage(park,x-radius,y,radius,height,screenX-radius,from,radius+shift,to-from);
+        crowdContext.drawImage(park,x,y,radius,height,screenX+shift,from,radius-shift,to-from);
+      }
+    });
+  }
+  ctx.drawImage(crowdCanvas,0,228);
+}
+
+function drawPenoBoat(seconds) {
+  // The canoe travels along the shore, with a much faster, small wave motion.
+  const time = reducedMotion.matches ? 0 : seconds;
+  const drift = time * Math.PI / 10;
+  const swell = Math.sin(drift * 8);
+  const x = 978 - 139*Math.cos(drift);
+  const y = 367 + 6*Math.sin(drift) + 1.5*swell;
+  const speed = Math.sin(drift);
+  ctx.save();
+  ctx.clip(boatMask,'evenodd');
+
+  ctx.strokeStyle = '#d1e8f3';
+  ctx.lineWidth = 1;
+  for (let ripple=0; ripple<3; ripple++) {
+    const distance = ripple*9;
+    const center = x - speed*(33+distance);
+    ctx.globalAlpha = .26-ripple*.06;
+    ctx.beginPath();
+    ctx.ellipse(center,y+distance*.21,43+distance*.58,2+ripple,0,0,Math.PI*2);
+    ctx.stroke();
+  }
+
+  ctx.globalAlpha = 1;
+  ctx.translate(x,y);
+  ctx.rotate(swell*.025);
+  drawSprite('peno-fisherman',0,0);
+  ctx.restore();
+}
+
+function drawOzonRoom(seconds) {
+  const t = reducedMotion.matches ? 0 : seconds;
+  // Slow white TV flicker cycle + subtle shimmer
+  const wave = 0.5 - 0.5 * Math.cos(t * 1.15);
+  const shimmer = reducedMotion.matches ? 1 : (0.86 + 0.14 * Math.sin(t * 6.4));
+  const glow = reducedMotion.matches ? 0.35 : Math.pow(wave, 1.35) * shimmer;
+
+  ctx.save();
+  if (glow > 0.02) {
+    // Soft ambient white wash cast onto wallpaper around TV
+    const bloom = ctx.createRadialGradient(1026, 165, 16, 1026, 165, 225);
+    bloom.addColorStop(0, `rgba(244, 249, 255, ${(0.28 * glow).toFixed(3)})`);
+    bloom.addColorStop(1, 'rgba(244, 249, 255, 0)');
+    ctx.fillStyle = bloom;
+    ctx.beginPath();
+    ctx.arc(1026, 165, 225, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Inner perspective TV glass quad
+    ctx.beginPath();
+    ctx.moveTo(950, 114);
+    ctx.lineTo(1108, 57);
+    ctx.lineTo(1108, 241);
+    ctx.lineTo(950, 242);
+    ctx.closePath();
+    const screenGrad = ctx.createLinearGradient(950, 114, 1108, 241);
+    screenGrad.addColorStop(0, `rgba(255, 255, 255, ${(0.92 * glow).toFixed(3)})`);
+    screenGrad.addColorStop(1, `rgba(228, 240, 255, ${(0.82 * glow).toFixed(3)})`);
+    ctx.fillStyle = screenGrad;
+    ctx.fill();
+  }
+
+  // Ginger guy standing beside TV thoughtfully poking the screen
+  const guy = sprites['ozon-guy']?.image;
+  if (guy) {
+    const gx = 862;
+    const gy = 140;
+    const bob = reducedMotion.matches ? 0 : Math.sin(t * 1.6) * 0.7;
+    const poke = reducedMotion.matches ? 0 : Math.max(0, Math.sin(t * 2.1)) * Math.pow(Math.max(0, Math.sin(t * 6.3)), 2);
+
+    ctx.fillStyle = '#18100978';
+    ctx.beginPath();
+    ctx.ellipse(gx + 46, gy + 324, 34, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.drawImage(guy, 0, 0, 92, 328, gx, gy + bob * 0.4, 92, 328);
+
+    ctx.save();
+    ctx.translate(gx + 91 + poke * 2.5, gy + 96 + bob * 0.4);
+    ctx.rotate(-0.04 + poke * 0.08);
+    ctx.drawImage(guy, 90, 64, 38, 64, -1, -32, 38, 64);
+    ctx.restore();
+
+    if (glow > 0.06) {
+      const cast = ctx.createRadialGradient(965, 210, 4, 965, 210, 76);
+      cast.addColorStop(0, `rgba(255, 255, 255, ${(0.18 * glow).toFixed(3)})`);
+      cast.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = cast;
+      ctx.beginPath();
+      ctx.arc(965, 210, 76, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+function draw(now) {
+  ctx.clearRect(0,0,1280,720);
+  if (!running && !ko && stageScreen.hidden) return;
+  const loc = LOCATIONS[selectedLocation];
+  const [background, ...overlays] = loc.layers;
+
+  ctx.save();
+  ctx.scale(cam.zoom, cam.zoom);
+  ctx.translate(-cam.x, -cam.y);
+
+  drawSprite(background.key, background.x, background.y);
+  loc.drawAmbient(now/1000);
+  for (const layer of overlays) drawSprite(layer.key, layer.x, layer.y);
+  const w = loc.world;
+  const spanW = w.maxX - w.minX;
+  for(let i=0;i<20;i++) {
+    const x=w.minX+(i*127+ticks*(.9+i%3*.4))%spanW;
+    const y=w.minY+(i*109+ticks*(.43+i%5*.19))%680;
+    ctx.fillStyle=loc.particles[i%2];
+    ctx.fillRect(x,y,5,2);
+  }
+  const elapsed=ticks-chase;
+  if(loc.hasChase && chase>=0 && elapsed<204) {
+    for(let i=0;i<2;i++) {
+      const x=-130-i*130+elapsed*(8.1+i*.36);
+      const frame=Math.floor(elapsed/5+i)%4;
+      drawSprite('flint-'+(8100+i)+'-'+frame,x,480+i*16,1.58);
+    }
+  }
+  const g = currentGround();
+  for(const f of fighters) {
+    const air = Math.max(.45, 1 + f.y / 320);
+    const rx = (f.action === 5150 ? 210 : 114) * bodyScale * air;
+    ctx.save();
+    ctx.translate(f.x, g - 2);
+    ctx.scale(1, .16);
+    const grad = ctx.createRadialGradient(0, 0, rx * .15, 0, 0, rx);
+    grad.addColorStop(0, `rgba(14, 9, 5, ${(.58 * air).toFixed(2)})`);
+    grad.addColorStop(.55, `rgba(14, 9, 5, ${(.32 * air).toFixed(2)})`);
+    grad.addColorStop(1, 'rgba(14, 9, 5, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(0, 0, rx, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  fighters.forEach(drawFighter);
+  for(const spark of sparks) {
+    const size=20+spark.age*4;
+    ctx.strokeStyle=spark.blocked?'#a1c8ff':'#ffce79';
+    ctx.lineWidth=8-spark.age/2;
+    for(let i=0;i<7;i++) {
+      const angle=i*2*Math.PI/7;
+      ctx.beginPath();
+      ctx.moveTo(spark.x+Math.cos(angle)*size*.38,spark.y+Math.sin(angle)*size*.38);
+      ctx.lineTo(spark.x+Math.cos(angle)*size,spark.y+Math.sin(angle)*size);
+      ctx.stroke();
+    }
+  }
+  if (showHitboxes && (running || ko) && stageScreen.hidden) drawDebugBoxes();
+  ctx.restore();
+
+  if ((running || ko) && overlay.hidden && stageScreen.hidden && introScreen.hidden && modeScreen.hidden) {
+    drawHud(fighters[0],false);
+    drawHud(fighters[1],true);
+    drawClock();
+  }
+}
+
+function tryDash(f, code) {
+  if (!f || !running) return;
+  const isLeft = code === 'ArrowLeft';
+  if (!isLeft && code !== 'ArrowRight') return;
+  const lastTap = isLeft ? lastLeftTap : lastRightTap;
+  if (ticks - lastTap <= 16 && !f.attack && !f.stun && !f.y && !f.crouch && !f.dash) {
+    const dir = isLeft ? -1 : 1;
+    const back = dir !== f.facing;
+    f.dash = { dir, ticks: back ? 13 : 14, back };
+    if (back) f.vy = -3.6;
+  }
+  if (isLeft) lastLeftTap = ticks;
+  else lastRightTap = ticks;
+}
+
+const controls = new Set([...Object.keys(limbKeys),'Space','ArrowLeft','ArrowRight','ArrowDown','ArrowUp']);
+let pending = null;
+addEventListener('keydown', event => {
+  if (!introScreen.hidden && (event.code === 'Enter' || event.code === 'Space')) {
+    event.preventDefault();
+    introStart.click();
+    return;
+  }
+  if (!modeScreen.hidden) {
+    if (event.code === 'Enter' || event.code === 'Space') {
+      event.preventDefault();
+      const active = document.activeElement;
+      (active && modeScreen.contains(active) ? active : modeChoices[0]).click();
+    }
+    return;
+  }
+  if (!stageScreen.hidden && (event.code === 'Space' || event.code === 'Enter')) {
+    event.preventDefault();
+    stageAdvance?.();
+    return;
+  }
+  if (!running && !stageScreen.hidden && mode === 'training' && event.code === 'Escape') {
+    event.preventDefault();
+    clearStageScreen();
+    clearInputs();
+    reset();
+    overlay.hidden = false;
+    overlayStep = 'fighter';
+    syncModeUi();
+    syncMatchupText();
+    message.textContent = 'Тренировка окончена';
+    start.textContent = 'Выбрать арену';
+    return;
+  }
+  if (event.code === 'Escape' && !overlay.hidden && overlayStep === 'location') {
+    event.preventDefault();
+    backBtn.click();
+    return;
+  }
+  if (event.code === 'Escape' && mode === 'tournament' && (running || overlayStep === 'intermission' || overlayStep === 'continue' || overlayStep === 'victory')) {
+    event.preventDefault();
+    running = false;
+    clearStageScreen();
+    clearInputs();
+    endTournamentSession();
+    return;
+  }
+  if (event.code === 'Escape' && mode === 'training' && running) {
+    event.preventDefault();
+    running = false;
+    clearStageScreen();
+    clearInputs();
+    reset();
+    overlay.hidden = false;
+    overlayStep = 'fighter';
+    syncModeUi();
+    syncMatchupText();
+    message.textContent = 'Тренировка окончена';
+    start.textContent = 'Выбрать арену';
+    return;
+  }
+  if (event.code === 'KeyH' && !event.repeat && (running || ko)) {
+    showHitboxes = !showHitboxes;
+    return;
+  }
+  if (!running || !controls.has(event.code)) return;
+  event.preventDefault();
+  keys.add(event.code);
+  if (!event.repeat && limbKeys[event.code]) pending={limb:limbKeys[event.code],until:ticks+10};
+  if (!event.repeat) tryDash(fighters[0], event.code);
+});
+addEventListener('keyup',event => keys.delete(event.code));
+function clearInputs() {
+  keys.clear();
+  pointers.clear();
+  pending=null;
+  lastLeftTap = -99;
+  lastRightTap = -99;
+  if (fighters) for (const f of fighters) f.dash = null;
+  document.querySelectorAll('.held').forEach(button=>button.classList.remove('held'));
+}
+addEventListener('blur',clearInputs);
+for(const button of document.querySelectorAll('[data-key]')) {
+  const code=button.dataset.key;
+  button.addEventListener('pointerdown',event=>{
+    if (!running) return;
+    button.setPointerCapture(event.pointerId);
+    button.classList.add('held');
+    pointers.set(event.pointerId,code);
+    if(limbKeys[code]) pending={limb:limbKeys[code],until:ticks+10};
+    tryDash(fighters[0], code);
+  });
+  const release=event=>{
+    pointers.delete(event.pointerId);
+    if (!held(code)) button.classList.remove('held');
+  };
+  for (const event of ['pointerup','pointercancel','lostpointercapture']) button.addEventListener(event,release);
+}
+
+let last=0;
+let remainder=0;
+function loop(now) {
+  try {
+    remainder+=Math.min(now-(last||now),70);
+    last=now;
+    while(remainder>=1000/60) {
+      remainder-=1000/60;
+      try {
+        if (document.hidden) continue;
+        tickTournamentOverlay();
+        if (hitstop > 0) {
+          hitstop--;
+          sparks = sparks.filter(spark => ++spark.age < 13);
+          updateCamera();
+          continue;
+        }
+        if (ko) { updateKo(); continue; }
+        if(!running) continue;
+        if (pending) {
+          if(pending.until<ticks) pending=null;
+          else {
+            const f=fighters[0];
+            const action=resolveAttack(f,pending.limb);
+            attack(f,action);
+            if(f.attack===action) pending=null;
+          }
+        }
+        update();
+      } catch(e) { if(window.__errs)window.__errs.push(String(e.stack||e)); }
+    }
+    tickCountdown(now);
+    draw(now);
+  } catch(e) { if(window.__errs)window.__errs.push(String(e.stack||e)); }
+  requestAnimationFrame(loop);
+}
+
+function clearStageScreen() {
+  clearTimeout(stageTimer);
+  clearTimeout(stageCueTimer);
+  stageTimer = 0;
+  stageCueTimer = 0;
+  stageAdvance = null;
+  countdownStep = -1;
+  countdownEl.className = 'countdown';
+  countdownEl.textContent = '';
+  countdownEl.hidden = true;
+  stageScreen.hidden = true;
+  towerView.hidden = true;
+  vsView.hidden = true;
+}
+
+function countdownShow(text, extra) {
+  countdownEl.textContent = text;
+  countdownEl.className = 'countdown' + (extra ? ' ' + extra : '');
+  countdownEl.classList.remove('trigger');
+  void countdownEl.offsetWidth;
+  countdownEl.classList.add('trigger');
+}
+
+function countdownActive() {
+  return countdownStep >= 0;
+}
+
+const COUNTDOWN_STEP_MS = 850;
+function tickCountdown(now) {
+  if (!countdownActive()) return;
+  const elapsed = now - countdownBase;
+  const raw = Math.floor(elapsed / COUNTDOWN_STEP_MS);
+  if (raw >= 3) {
+    beginMatch();
+    return;
+  }
+  if (raw !== countdownStep) {
+    countdownStep = raw;
+    countdownShow(String(3 - raw), raw === 2 ? 'count--one' : '');
+    audio.playCue(raw === 2 ? 680 : 580, raw === 2 ? 880 : 740, 0.14);
+  }
+}
+
+function showCountdown() {
+  clearTimeout(stageTimer);
+  stageTimer = 0;
+  stageAdvance = null;
+  towerView.hidden = true;
+  vsView.hidden = true;
+  countdownBase = performance.now();
+  countdownStep = 0;
+  stageScreen.appendChild(countdownEl);
+  stageScreen.hidden = false;
+  countdownEl.hidden = false;
+  countdownShow('3', '');
+  audio.playCue(520, 680, 0.13);
+  syncMatchupText();
+}
+
+function beginMatch() {
+  clearStageScreen();
+  clearInputs();
+  reset();
+  overlay.hidden = true;
+  running = true;
+  audio.playCue(860, 1120, 0.15);
+  syncMatchupText();
+}
+
+function showVsSplash() {
+  clearStageScreen();
+  const [leftSpec, rightSpec] = selected.map(id => ROSTER[id]);
+  vsLeft.querySelector('img').src = leftSpec.thumb;
+  vsLeft.querySelector('.vs-name').textContent = leftSpec.name.toUpperCase();
+  vsRight.querySelector('img').src = rightSpec.thumb;
+  vsRight.querySelector('.vs-name').textContent = rightSpec.name.toUpperCase();
+  vsSub.textContent = mode === 'tournament'
+    ? `Этап ${tournament.stage} / ${tournament.opponents.length}`
+    : mode === 'training' ? 'Тренировка · манекен не отвечает' : 'Свободный бой';
+  vsView.hidden = false;
+  stageScreen.hidden = false;
+  syncMatchupText();
+  audio.playCue(520, 780, 0.14);
+  stageAdvance = showCountdown;
+  stageTimer = setTimeout(showCountdown, 1300);
+}
+
+function showTowerScreen() {
+  clearStageScreen();
+  const hero = ROSTER[tournament.hero || selected[0]];
+  const opps = tournament.opponents;
+  const r = tournament.active ? tournament.stage - 1 : 0;
+  towerStack.textContent = '';
+  towerStack.classList.toggle('is-tall', opps.length > 2);
+  opps.forEach((oppId, idx) => {
+    const opp = ROSTER[oppId];
+    const rung = document.createElement('div');
+    rung.className = 'tower-rung' + (idx < r ? ' is-done' : idx === r ? ' is-next' : '');
+    rung.style.setProperty('--rung-delay', `${(opps.length - 1 - idx) * 140 + 80}ms`);
+
+    const slot = document.createElement('div');
+    slot.className = 'tower-slot';
+    if (idx === r) {
+      const p1Img = document.createElement('img');
+      p1Img.className = 'tower-p1';
+      p1Img.src = hero.thumb;
+      p1Img.alt = hero.name;
+      slot.append(p1Img);
+    } else if (idx > r) {
+      const up = document.createElement('span');
+      up.className = 'tower-up';
+      up.setAttribute('aria-hidden', 'true');
+      up.textContent = '▲';
+      slot.append(up);
+    } else {
+      const done = document.createElement('span');
+      done.className = 'tower-done-mark';
+      done.setAttribute('aria-hidden', 'true');
+      done.textContent = '✓';
+      slot.append(done);
+    }
+
+    const oppBox = document.createElement('div');
+    oppBox.className = 'tower-opp';
+    const oppImg = document.createElement('img');
+    oppImg.src = opp.thumb;
+    oppImg.alt = '';
+    const oppName = document.createElement('strong');
+    oppName.textContent = opp.name;
+    oppBox.append(oppImg, oppName);
+
+    const state = document.createElement('span');
+    state.className = 'tower-state';
+    const stageName = idx === opps.length - 1 ? 'Финал' : `Бой ${idx + 1}`;
+    state.textContent = idx < r ? '✓ Повержен' : idx === r ? `▶ ${stageName}` : stageName;
+
+    rung.append(slot, oppBox, state);
+    towerStack.append(rung);
+  });
+  towerView.hidden = false;
+  stageScreen.hidden = false;
+  syncMatchupText();
+  audio.playCue(390, 560, 0.12);
+  stageCueTimer = setTimeout(() => audio.playCue(540, 780, 0.13), 520);
+  stageAdvance = showVsSplash;
+  stageTimer = setTimeout(showVsSplash, 3200);
+}
+
+stageScreen.addEventListener('click', () => stageAdvance?.());
+
+function syncSoundUi() {
+  const on = !audio.isMuted();
+  soundToggle.setAttribute('aria-pressed', String(on));
+  soundToggle.querySelector('.sound-wave').toggleAttribute('hidden', !on);
+  soundToggle.querySelector('.sound-mute').toggleAttribute('hidden', on);
+  soundToggle.querySelector('.sound-label').textContent = on ? 'Звук' : 'Без звука';
+}
+
+function unlockAudio() {
+  audio.unlock();
+  audio.setLocation(selectedLocation);
+}
+
+soundToggle.addEventListener('click', () => {
+  audio.toggleMute();
+  audio.setLocation(selectedLocation);
+  syncSoundUi();
+});
+
+for (const ev of ['pointerdown', 'keydown']) {
+  addEventListener(ev, unlockAudio, { once: true });
+}
+
+backBtn.addEventListener('click', () => {
+  clearInputs();
+  if (mode === 'tournament') { endTournamentSession(); return; }
+  if (overlayStep === 'location') {
+    overlayStep = 'fighter';
+    syncModeUi();
+    syncMatchupText();
+    return;
+  }
+  overlay.hidden = true;
+  overlayStep = 'fighter';
+  modeScreen.hidden = false;
+  modeChoices[0].focus();
+});
+
+introStart.addEventListener('click', () => {
+  clearInputs();
+  introScreen.hidden = true;
+  modeScreen.hidden = false;
+  modeChoices[0].focus();
+});
+
+function pickMode(nextMode) {
+  mode = nextMode;
+  if (mode === 'tournament') resetTournamentSession();
+  else tournament.active = false;
+  if ((mode === 'versus' || mode === 'training') && selected[0] === selected[1]) {
+    selected[1] = getOpponents(selected[0])[0];
+  }
+  overlayStep = 'fighter';
+  modeScreen.hidden = true;
+  overlay.hidden = false;
+  syncModeUi();
+  syncMatchupText();
+  reset();
+  telegram?.expand();
+}
+
+for (const btn of modeChoices) {
+  btn.addEventListener('click', () => pickMode(btn.dataset.modePick));
+}
+
+start.addEventListener('click',()=>{
+  unlockAudio();
+  telegram?.expand();
+  clearInputs();
+  if (overlayStep === 'intermission') { advanceTournamentStage(); return; }
+  if (overlayStep === 'continue') { restartCurrentStage(); return; }
+  if (overlayStep === 'victory') { endTournamentSession(); return; }
+  if (mode === 'tournament' && !tournament.active) {
+    beginTournament();
+    overlayStep = 'fighter';
+    reset();
+    overlay.hidden = true;
+    showTowerScreen();
+    return;
+  }
+  if (overlayStep === 'fighter' && !(mode === 'tournament' && tournament.active)) {
+    overlayStep = 'location';
+    syncModeUi();
+    syncMatchupText();
+    return;
+  }
+  if (mode === 'tournament' && tournament.active && tournament.locations) {
+    selectedLocation = tournament.locations[tournament.stage - 1] || selectedLocation;
+    audio.setLocation(selectedLocation);
+  }
+  overlayStep = 'fighter';
+  reset();
+  overlay.hidden=true;
+  if (mode === 'tournament') showTowerScreen();
+  else showVsSplash();
+});
+
+function buildPicker() {
+  for (const [id, loc] of Object.entries(LOCATIONS)) {
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'loc-card';
+    card.dataset.location = id;
+    card.setAttribute('aria-pressed', String(selectedLocation === id));
+
+    const img = document.createElement('img');
+    img.src = loc.thumb;
+    img.alt = '';
+    const title = document.createElement('span');
+    title.className = 'loc-title';
+    title.textContent = loc.name;
+    const sub = document.createElement('span');
+    sub.className = 'loc-sub';
+    sub.textContent = loc.sub;
+
+    card.append(img, title, sub);
+    card.addEventListener('click', () => {
+      selectedLocation = id;
+      audio.setLocation(id);
+      syncModeUi();
+      syncMatchupText();
+    });
+    locGrid.append(card);
+  }
+  for (const [id, spec] of Object.entries(ROSTER)) {
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'mk-card';
+    card.dataset.fighter = id;
+
+    const tags = document.createElement('span');
+    tags.className = 'mk-tags';
+    const img = document.createElement('img');
+    img.src = spec.thumb;
+    img.alt = '';
+    img.width = 58;
+    img.height = 58;
+    const name = document.createElement('span');
+    name.className = 'mk-name';
+    name.textContent = spec.name;
+
+    card.append(tags, img, name);
+    card.addEventListener('click', () => {
+      if (mode === 'tournament' && tournament.active) return;
+      selected[0] = id;
+      if (mode === 'tournament') {
+        resetTournamentSession();
+        tournament.opponents = getOpponents(id);
+      }
+      syncModeUi();
+      reset();
+      syncMatchupText();
+      renderStandings();
+    });
+    mkGrid.append(card);
+  }
+  resetStandingsBtn.addEventListener('click', () => {
+    if (!resetStandingsBtn.classList.contains('confirm')) {
+      resetStandingsBtn.classList.add('confirm');
+      resetStandingsBtn.textContent = 'Точно сбросить?';
+      clearTimeout(resetTimer);
+      resetTimer = setTimeout(() => {
+        resetStandingsBtn.classList.remove('confirm');
+        resetStandingsBtn.textContent = 'Сбросить';
+      }, 3500);
+      return;
+    }
+    clearTimeout(resetTimer);
+    resetStandingsBtn.classList.remove('confirm');
+    resetStandingsBtn.textContent = 'Сбросить';
+    standings = emptyStandings();
+    saveStandings();
+    renderStandings('Таблица сброшена');
+  });
+}
+
+buildPicker();
+syncModeUi();
+syncSoundUi();
+renderStandings();
+
+Promise.all(Object.values(sprites).map(sprite=>new Promise((resolve,reject)=>{
+  sprite.image=new Image();
+  sprite.image.onload=resolve;
+  sprite.image.onerror=()=>reject(new Error(sprite.url));
+  sprite.image.src=sprite.url;
+}))).then(()=>{
+  reset();
+  start.disabled=false;
+  picker.hidden=false;
+  introStart.disabled = false;
+  for (const btn of modeChoices) btn.disabled = false;
+  syncModeUi();
+  syncMatchupText();
+  telegram?.ready();
+  requestAnimationFrame(loop);
+}).catch(error=>{
+  introScreen.hidden = true;
+  modeScreen.hidden = true;
+  overlay.hidden = false;
+  message.textContent='Арена не загрузилась. Обнови страницу.';
+  telegram?.ready();
+  console.error(error);
+});

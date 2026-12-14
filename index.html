@@ -4,36 +4,142 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#131b17">
+<link rel="icon" href="data:,">
 <title>Напротив Кащенко</title>
-<link rel="stylesheet" href="./game.css">
+<link rel="stylesheet" href="./src/game.css">
 <script src="https://telegram.org/js/telegram-web-app.js" defer></script>
-<script src="./art.js" defer></script>
-<script src="./game.js" defer></script>
+<script src="./src/art.js" defer></script>
+<script src="./src/audio.js" defer></script>
+<script src="./src/game.js" defer></script>
 </head>
 <body>
 <main>
-<header><h1>Напротив Кащенко</h1><span>Патлач · Озон</span></header>
+<div id="intro-screen" class="intro-screen">
+  <div class="intro-bg">
+    <img src="assets/locations/park/park-0-0.jpg" alt="">
+    <span class="intro-scrim"></span>
+  </div>
+  <div class="intro-content">
+    <h1>Кащенко Файт</h1>
+    <button type="button" id="intro-start" disabled>СТАРТ</button>
+  </div>
+</div>
+<div id="mode-screen" class="intro-screen mode-screen" hidden>
+  <div class="intro-bg">
+    <img src="assets/locations/park/park-0-0.jpg" alt="">
+    <span class="intro-scrim"></span>
+  </div>
+  <div class="intro-content mode-content">
+    <h2 class="mode-title">Выбери режим</h2>
+    <div class="mode-choices" role="group" aria-label="Режим игры">
+      <button type="button" class="mode-choice" data-mode-pick="versus" disabled>
+        <strong>Быстрый бой</strong>
+        <span>Один матч против CPU</span>
+      </button>
+      <button type="button" class="mode-choice" data-mode-pick="tournament" disabled>
+        <strong>Турнир</strong>
+        <span>Победи всех соперников</span>
+      </button>
+      <button type="button" class="mode-choice" data-mode-pick="training" disabled>
+        <strong>Тренировка</strong>
+        <span>Манекен не отвечает, пробуй приёмы</span>
+      </button>
+    </div>
+  </div>
+</div>
+<header><h2 id="header-title" class="header-title" hidden></h2><div class="header-meta"><span id="matchup">Урбан · Озон</span><button type="button" id="sound-toggle" class="sound-btn" aria-pressed="true"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path class="sound-wave" d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14"/><path class="sound-mute" d="M22 9l-6 6M16 9l6 6" hidden/></svg><span class="sound-label">Звук</span></button></div></header>
 <section class="arena" aria-label="Лесная поляна">
 <canvas width="1280" height="720"></canvas>
-<div id="overlay"><h2 id="message">Загрузка арены…</h2><button id="start" disabled>Начать бой</button></div>
+<div id="overlay" hidden>
+<h2 id="message">Загрузка арены…</h2>
+<div class="picker" aria-label="Выбор бойцов" hidden>
+<div class="pick-bar">
+<div class="mk-grid" role="group" aria-label="Бойцы"></div>
+</div>
+</div>
+<div class="loc-picker" aria-label="Выбор локации" hidden>
+<p class="loc-matchup" id="loc-matchup"></p>
+<div class="loc-grid" role="group" aria-label="Локации"></div>
+</div>
+<div class="overlay-actions">
+<button type="button" id="back" class="back-btn"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg><span>Назад</span></button>
+<button type="button" id="start" disabled>Выбрать арену</button>
+</div>
+</div>
+<div id="stage-screen" class="stage-screen" hidden aria-live="polite">
+<div id="countdown" class="countdown" hidden aria-live="polite"></div>
+<div class="tower-view" hidden>
+<div class="stage-kicker">ПУТЬ К ЧЕМПИОНСТВУ</div>
+<div class="tower-stack"></div>
+</div>
+<div class="vs-view" hidden>
+<div class="vs-fighter vs-left"><img alt=""><span class="vs-name"></span></div>
+<div class="vs-center"><span class="vs-sub"></span><strong class="vs-badge">VS</strong></div>
+<div class="vs-fighter vs-right"><img alt=""><span class="vs-name"></span></div>
+</div>
+</div>
 </section>
 <section class="controls" aria-label="Управление">
 <div>
-<button data-key="ArrowLeft" aria-label="Влево">←</button>
-<button data-key="ArrowRight" aria-label="Вправо">→</button>
-<button data-key="ArrowUp" aria-label="Прыжок">↑</button>
-<button data-key="ArrowDown" aria-label="Присесть">↓</button>
-<button data-key="Space">Блок</button>
+<button type="button" data-key="ArrowLeft" aria-label="Влево"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></button>
+<button type="button" data-key="ArrowRight" aria-label="Вправо"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg></button>
+<button type="button" data-key="ArrowUp" aria-label="Прыжок"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+<button type="button" data-key="ArrowDown" aria-label="Присесть"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12l7 7 7-7"/></svg></button>
+<button type="button" data-key="Space">Блок</button>
 </div>
-<div>
-<button data-key="KeyA">Прямой</button>
-<button data-key="KeyS">Боковой</button>
-<button data-key="KeyD">Плечо</button>
-<button data-key="KeyX">Низкий</button>
-<button data-key="KeyC">Высокий</button>
+<div class="attack-pad">
+<button type="button" data-key="KeyA" title="Клавиша A: левая рука (вперёд + A: рывок)">Л. рука</button>
+<button type="button" data-key="KeyS" title="Клавиша S: правая рука">П. рука</button>
+<button type="button" data-key="KeyZ" title="Клавиша Z: левая нога">Л. нога</button>
+<button type="button" data-key="KeyX" title="Клавиша X: правая нога">П. нога</button>
 </div>
 </section>
-<p>Клавиатура · стрелки, пробел, A S D X C</p>
+<div class="controls-help" aria-label="Подсказка по клавиатуре">
+<div class="help-col">
+<strong>Движение</strong>
+<ul class="help-list">
+<li><span class="help-keys"><kbd aria-label="Влево"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></kbd><kbd aria-label="Вправо"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg></kbd></span><span>идти (назад: блок)</span></li>
+<li><span class="help-keys"><kbd aria-label="Вверх"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></kbd></span><span>прыжок</span></li>
+<li><span class="help-keys"><kbd aria-label="Вниз"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12l7 7 7-7"/></svg></kbd></span><span>присед</span></li>
+<li><span class="help-keys"><kbd>Пробел</kbd></span><span>блок</span></li>
+</ul>
+</div>
+<div class="help-col">
+<strong>Удары и приём</strong>
+<ul class="help-list">
+<li><span class="help-keys"><kbd>A</kbd></span><span>левая рука</span></li>
+<li><span class="help-keys"><kbd>S</kbd></span><span>правая рука</span></li>
+<li><span class="help-keys"><kbd>Z</kbd></span><span>левая нога</span></li>
+<li><span class="help-keys"><kbd>X</kbd></span><span>правая нога</span></li>
+<li><span class="help-keys"><kbd aria-label="Вправо"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg></kbd>+<kbd>A</kbd></span><span>рывок к сопернику</span></li>
+</ul>
+</div>
+</div>
+<section class="standings" aria-labelledby="standings-title">
+<div class="standings-head">
+<div>
+<h3 id="standings-title">Турнирная таблица</h3>
+<p class="standings-status" id="standings-status" aria-live="polite"></p>
+</div>
+<button type="button" id="reset-standings" class="reset-btn">Сбросить</button>
+</div>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th scope="col">#</th>
+<th scope="col">Боец</th>
+<th scope="col">Бои</th>
+<th scope="col">Победы</th>
+<th scope="col">Пораж.</th>
+<th scope="col">Титулы</th>
+<th scope="col">Очки</th>
+</tr>
+</thead>
+<tbody id="standings-body"></tbody>
+</table>
+</div>
+</section>
 </main>
 </body>
 </html>
