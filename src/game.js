@@ -15,9 +15,9 @@ const locMatchup = document.querySelector('#loc-matchup');
 const locGrid = document.querySelector('.loc-grid');
 const backBtn = document.querySelector('#back');
 const matchup = document.querySelector('#matchup');
-const sideSwitch = document.querySelector('[data-side-switch]');
 const mkGrid = document.querySelector('.mk-grid');
 const stageScreen = document.querySelector('#stage-screen');
+const countdownEl = document.getElementById('countdown');
 const towerView = document.querySelector('.tower-view');
 const towerStack = document.querySelector('.tower-stack');
 const vsView = document.querySelector('.vs-view');
@@ -27,6 +27,10 @@ const vsSub = document.querySelector('.vs-sub');
 const standingsBody = document.querySelector('#standings-body');
 const standingsStatus = document.querySelector('#standings-status');
 const resetStandingsBtn = document.querySelector('#reset-standings');
+const introScreen = document.getElementById('intro-screen');
+const introStart = document.getElementById('intro-start');
+const modeScreen = document.getElementById('mode-screen');
+const modeChoices = document.querySelectorAll('.mode-choice');
 const telegram = window.Telegram?.WebApp;
 const STORAGE_KEY = 'kashchenko_standings_v1';
 const ground = 603;
@@ -79,12 +83,13 @@ const LOCATIONS = {
 const selected = ['urban', 'brick'];
 let selectedLocation = 'park';
 let overlayStep = 'fighter';
-let activeSide = 0;
 let mode = 'versus';
 let tournament = { active:false, round:0, opponents:[] };
 let standings = loadStandings();
 let resetTimer = 0;
 let stageTimer = 0;
+let countdownStep = -1;
+let countdownBase = 0;
 let stageAdvance = null;
 let fighters, ticks, chase, cooldown, sparks, running;
 const crowd = [
@@ -149,20 +154,11 @@ function getOpponents(heroId) {
 }
 
 function syncModeUi() {
-  for (const btn of document.querySelectorAll('.mode-btn')) {
-    btn.setAttribute('aria-pressed', String(btn.dataset.mode === mode));
-  }
   const isTour = mode === 'tournament';
-  if (isTour) activeSide = 0;
-  sideSwitch.hidden = isTour;
-  for (const btn of document.querySelectorAll('.side-btn')) {
-    btn.setAttribute('aria-pressed', String(Number(btn.dataset.pickSide) === activeSide));
-  }
   const isLoc = overlayStep === 'location';
   if (!start.disabled) {
     picker.hidden = isLoc;
     locPicker.hidden = !isLoc;
-    backBtn.hidden = !isLoc;
   }
   if (isTour) {
     const opps = tournament.active ? tournament.opponents : getOpponents(selected[0]);
@@ -173,10 +169,10 @@ function syncModeUi() {
         ? 'Начать турнир'
         : tournament.active
           ? `Финал (${r + 1}/${opps.length})`
-          : 'Выбрать арену →';
+          : 'Выбрать арену';
     }
   } else if (!running) {
-    start.textContent = isLoc ? 'Начать бой' : 'Выбрать арену →';
+    start.textContent = isLoc ? 'Начать бой' : 'Выбрать арену';
   }
   for (const card of locGrid.querySelectorAll('.loc-card')) {
     card.setAttribute('aria-pressed', String(card.dataset.location === selectedLocation));
@@ -184,22 +180,14 @@ function syncModeUi() {
   for (const card of mkGrid.querySelectorAll('.mk-card')) {
     const id = card.dataset.fighter;
     const isP1 = selected[0] === id;
-    const isCpu = !isTour && selected[1] === id;
     card.classList.toggle('is-p1', isP1);
-    card.classList.toggle('is-cpu', isCpu);
-    card.setAttribute('aria-pressed', String(activeSide === 0 ? isP1 : isCpu));
+    card.setAttribute('aria-pressed', String(isP1));
     const tags = card.querySelector('.mk-tags');
     tags.textContent = '';
     if (isP1) {
       const t = document.createElement('span');
       t.className = 'mk-tag mk-tag-p1';
       t.textContent = '1P';
-      tags.append(t);
-    }
-    if (isCpu) {
-      const t = document.createElement('span');
-      t.className = 'mk-tag mk-tag-cpu';
-      t.textContent = 'CPU';
       tags.append(t);
     }
   }
@@ -239,7 +227,8 @@ function renderStandings(statusText) {
     if (row.id === selected[0]) tr.className = 'is-active';
 
     const rankTd = document.createElement('td');
-    rankTd.textContent = idx === 0 && row.stat.points > 0 ? '🥇' : String(idx + 1);
+    if (idx === 0 && row.stat.points > 0) rankTd.className = 'rank-top';
+    rankTd.textContent = String(idx + 1);
 
     const nameTh = document.createElement('th');
     nameTh.scope = 'row';
@@ -264,11 +253,12 @@ function renderStandings(statusText) {
     standingsBody.append(tr);
   });
   standingsStatus.textContent = statusText || (totalFights === 0
-    ? 'Пока 0 боёв — сыграй бой или турнир (победа +3, ничья +1, титул +2)'
+    ? 'Пока 0 боёв: сыграй бой или турнир (победа +3, ничья +1, титул +2)'
     : 'Победа +3 · Ничья +1 · Титул турнира +2');
 }
 
 function recordMatchResult(leftId, rightId, leftHp, rightHp, tournamentWinnerId) {
+  if (mode === 'training') return;
   const mirror = leftId === rightId;
   if (leftHp === rightHp) {
     standings[leftId].fights++;
@@ -344,29 +334,16 @@ function frameAt(frames, time, loop) {
 
 function resolveAttack(f, limb) {
   const forward = (Number(held('ArrowRight')) - Number(held('ArrowLeft'))) === f.facing;
-  const down = held('ArrowDown');
   if (limb === 'lp') return forward ? 230 : 200;
-  if (limb === 'rp') {
-    if (down && animations[f.name][270]) return 270;
-    return forward ? 230 : 220;
-  }
+  if (limb === 'rp') return 220;
   if (limb === 'lk') return 250;
-  if (limb === 'rk') {
-    if (down) return 250;
-    return animations[f.name][260] ? 260 : 270;
-  }
+  if (limb === 'rk') return held('ArrowDown') ? 250 : 260;
   return 200;
-}
-
-function canChain(f, nextAction) {
-  if (!f.connected || f.time < 10) return false;
-  return (f.attack === 200 && (nextAction === 220 || nextAction === 260)) ||
-    (f.attack === 250 && nextAction === 260 && f.time >= 12);
 }
 
 function attack(f, action) {
   const resolved = animations[f.name][action] ? action : 220;
-  if (f.stun || f.y || (f.attack && !canChain(f, resolved))) return;
+  if (f.stun || f.y || f.attack) return;
   f.attack = resolved;
   f.connected = false;
   f.block = false;
@@ -387,6 +364,7 @@ function inputPlayer(f) {
 }
 
 function inputCpu(f, enemy) {
+  if (mode === 'training') { f.block = false; return 0; }
   const spec = ROSTER[f.name];
   const distance = Math.abs(f.x-enemy.x);
   f.block = enemy.attack > 0 && distance < 285 && ticks % 67 < 30;
@@ -468,6 +446,11 @@ function strike(f, victim, box, action) {
 
 function update() {
   ticks++;
+  if (mode === 'training') {
+    const [p, d] = fighters;
+    p.hp = p.maxHp;
+    d.hp = d.maxHp;
+  }
   const [a,b]=fighters;
   advance(a,b,false);
   advance(b,a,true);
@@ -486,7 +469,7 @@ function update() {
   strike(a,b,boxA,actionA);
   strike(b,a,boxB,actionB);
   sparks = sparks.filter(spark => ++spark.age < 13);
-  if (!a.hp || !b.hp || ticks>=3600) {
+  if (mode !== 'training' && (!a.hp || !b.hp || ticks>=3600)) {
     running=false;
     for (const f of fighters) {
       f.attack=0;
@@ -507,7 +490,7 @@ function update() {
         recordMatchResult(a.name, b.name, a.hp, b.hp, null);
         overlayStep = 'fighter';
         syncModeUi();
-        message.textContent = 'Ничья — переигровка раунда';
+        message.textContent = 'Ничья: переигровка раунда';
         start.textContent = 'Повторить';
       } else if (leftWon) {
         const nextRound = tournament.round + 1;
@@ -526,7 +509,7 @@ function update() {
           tournament.active = false;
           overlayStep = 'fighter';
           syncModeUi();
-          message.textContent = `🏆 ${ROSTER[a.name].name} — чемпион Кащенко!`;
+          message.textContent = `Чемпион Кащенко: ${ROSTER[a.name].name}!`;
           start.textContent = 'Новый турнир';
         }
       } else {
@@ -539,7 +522,7 @@ function update() {
         tournament.active = false;
         overlayStep = 'fighter';
         syncModeUi();
-        message.textContent = `${ROSTER[b.name].name} победил — выбыл ${stage}`;
+        message.textContent = `${ROSTER[b.name].name} победил: выбыл ${stage}`;
         start.textContent = 'Новый турнир';
       }
     } else {
@@ -573,21 +556,131 @@ function drawFighter(f) {
   drawSprite(frame.key,f.x+frame.x*f.facing*artScale,ground+f.y+frame.y*artScale,artScale,f.facing,frame.flip);
 }
 
+function roundRectPath(x, y, w, h, r) {
+  const radius = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.arcTo(x + w, y, x + w, y + h, radius);
+  ctx.arcTo(x + w, y + h, x, y + h, radius);
+  ctx.arcTo(x, y + h, x, y, radius);
+  ctx.arcTo(x, y, x + w, y, radius);
+  ctx.closePath();
+}
+
 function drawHud(f, right) {
-  const x=right?720:103;
-  const width=457;
-  ctx.fillStyle='#111911e8';
-  ctx.fillRect(x,34,width,26);
-  ctx.strokeStyle='#e2d99ca8';
-  ctx.strokeRect(x,34,width,26);
-  const lifeWidth=width*f.hp/f.maxHp;
-  ctx.fillStyle=f.hp>f.maxHp*.3?'#eada55':'#f2803f';
-  ctx.fillRect(right?x:x+width-lifeWidth,36,lifeWidth,22);
-  drawSprite(f.name+'-9000-2',right?1266:14,17,.8,right?-1:1);
-  ctx.font='bold 28px system-ui';
-  ctx.textAlign=right?'right':'left';
-  ctx.fillStyle='#fff4d9';
-  ctx.fillText(ROSTER[f.name].name.toUpperCase(),right?1266:14,125);
+  const portSize = 86;
+  const px = right ? 1280 - 18 - portSize : 18;
+  const py = 16;
+  const accent = right ? '#f2803f' : '#f3cb68';
+  const bx = right ? 698 : 112;
+  const bw = 470;
+  const by = 20;
+  const bh = 34;
+
+  // Portrait frame keeps faces crisp against both dark trees and bright sky.
+  ctx.save();
+  roundRectPath(px, py, portSize, portSize, 12);
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = '#0b100dd9';
+  ctx.stroke();
+  ctx.fillStyle = '#182119';
+  ctx.fill();
+
+  ctx.save();
+  roundRectPath(px + 3, py + 3, portSize - 6, portSize - 6, 9);
+  ctx.clip();
+  ctx.fillStyle = '#131b17';
+  ctx.fillRect(px + 3, py + 3, portSize - 6, portSize - 6);
+  drawSprite(f.name + '-9000-2', right ? px + portSize - 3 : px + 3, py + 3, (portSize - 6) / 100, right ? -1 : 1);
+  ctx.restore();
+
+  roundRectPath(px, py, portSize, portSize, 12);
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = accent;
+  ctx.stroke();
+
+  // HP bar track + remaining life bar.
+  roundRectPath(bx, by, bw, bh, 9);
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = '#0b100dd9';
+  ctx.stroke();
+  ctx.fillStyle = '#131b17f2';
+  ctx.fill();
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = '#8c9679';
+  ctx.stroke();
+
+  const innerX = bx + 4;
+  const innerY = by + 4;
+  const innerW = bw - 8;
+  const innerH = bh - 8;
+  roundRectPath(innerX, innerY, innerW, innerH, 6);
+  ctx.fillStyle = '#1e271f';
+  ctx.fill();
+
+  const ratio = Math.max(0, Math.min(1, f.hp / f.maxHp));
+  const lifeW = Math.round(innerW * ratio);
+  if (lifeW > 0) {
+    const fillX = right ? innerX : innerX + innerW - lifeW;
+    ctx.save();
+    roundRectPath(innerX, innerY, innerW, innerH, 6);
+    ctx.clip();
+    ctx.fillStyle = ratio > .3 ? '#f3cb68' : '#f2803f';
+    ctx.fillRect(fillX, innerY, lifeW, innerH);
+    ctx.fillStyle = '#fff6dc4d';
+    ctx.fillRect(fillX, innerY, lifeW, 5);
+    ctx.restore();
+  }
+
+  // Nameplate directly under the HP bar for high legibility on any backdrop.
+  const label = ROSTER[f.name].name.toUpperCase();
+  ctx.font = '800 22px system-ui, sans-serif';
+  const nw = Math.max(128, Math.ceil(ctx.measureText(label).width) + 28);
+  const nx = right ? 1168 - nw : 112;
+  const ny = 62;
+  const nh = 34;
+  roundRectPath(nx, ny, nw, nh, 8);
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = '#0b100dd9';
+  ctx.stroke();
+  ctx.fillStyle = '#131b17f2';
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = right ? '#f2803fc4' : '#f3cb68c4';
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#fff4d9';
+  ctx.fillText(label, nx + nw / 2, ny + nh / 2 + 1);
+  ctx.restore();
+}
+
+function drawClock() {
+  const cw = 96;
+  const ch = 76;
+  const cx = 640 - cw / 2;
+  const cy = 16;
+  const remaining = Math.max(0, 60 - Math.floor(ticks / 60));
+  const urgent = mode !== 'training' && remaining <= 10;
+
+  ctx.save();
+  roundRectPath(cx, cy, cw, ch, 12);
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = '#0b100dd9';
+  ctx.stroke();
+  ctx.fillStyle = '#131b17f2';
+  ctx.fill();
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = urgent ? '#f2803f' : '#f3cb68';
+  ctx.stroke();
+
+  ctx.font = mode === 'training' ? '900 44px system-ui, sans-serif' : '900 46px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = urgent ? '#f2803f' : '#fff4d9';
+  ctx.fillText(mode === 'training' ? '∞' : String(remaining), 640, cy + ch / 2 + 2);
+  ctx.restore();
 }
 
 function drawParkCrowd(seconds) {
@@ -690,20 +783,64 @@ function draw(now) {
       ctx.stroke();
     }
   }
-  drawHud(fighters[0],false);
-  drawHud(fighters[1],true);
-  ctx.font='900 60px system-ui';
-  ctx.textAlign='center';
-  ctx.fillStyle='#fff5d5';
-  ctx.fillText(Math.max(0,60-Math.floor(ticks/60)),640,77);
+  if (running && overlay.hidden && stageScreen.hidden && introScreen.hidden && modeScreen.hidden) {
+    drawHud(fighters[0],false);
+    drawHud(fighters[1],true);
+    drawClock();
+  }
 }
 
 const controls = new Set([...Object.keys(limbKeys),'Space','ArrowLeft','ArrowRight','ArrowDown','ArrowUp']);
 let pending = null;
 addEventListener('keydown', event => {
+  if (!introScreen.hidden && (event.code === 'Enter' || event.code === 'Space')) {
+    event.preventDefault();
+    introStart.click();
+    return;
+  }
+  if (!modeScreen.hidden) {
+    if (event.code === 'Enter' || event.code === 'Space') {
+      event.preventDefault();
+      const active = document.activeElement;
+      (active && modeScreen.contains(active) ? active : modeChoices[0]).click();
+    }
+    return;
+  }
   if (!stageScreen.hidden && (event.code === 'Space' || event.code === 'Enter')) {
     event.preventDefault();
     stageAdvance?.();
+    return;
+  }
+  if (!running && !stageScreen.hidden && mode === 'training' && event.code === 'Escape') {
+    event.preventDefault();
+    clearStageScreen();
+    clearInputs();
+    reset();
+    overlay.hidden = false;
+    overlayStep = 'fighter';
+    syncModeUi();
+    syncMatchupText();
+    message.textContent = 'Тренировка окончена';
+    start.textContent = 'Выбрать арену';
+    return;
+  }
+  if (event.code === 'Escape' && !overlay.hidden && overlayStep === 'location') {
+    event.preventDefault();
+    backBtn.click();
+    return;
+  }
+  if (event.code === 'Escape' && mode === 'training' && running) {
+    event.preventDefault();
+    running = false;
+    clearStageScreen();
+    clearInputs();
+    reset();
+    overlay.hidden = false;
+    overlayStep = 'fighter';
+    syncModeUi();
+    syncMatchupText();
+    message.textContent = 'Тренировка окончена';
+    start.textContent = 'Выбрать арену';
     return;
   }
   if (!running || !controls.has(event.code)) return;
@@ -754,6 +891,7 @@ function loop(now) {
     }
     update();
   }
+  tickCountdown(now);
   draw(now);
   requestAnimationFrame(loop);
 }
@@ -762,9 +900,57 @@ function clearStageScreen() {
   clearTimeout(stageTimer);
   stageTimer = 0;
   stageAdvance = null;
+  countdownStep = -1;
+  countdownEl.className = 'countdown';
+  countdownEl.textContent = '';
+  countdownEl.hidden = true;
   stageScreen.hidden = true;
   towerView.hidden = true;
   vsView.hidden = true;
+}
+
+function countdownShow(text, extra) {
+  countdownEl.textContent = text;
+  countdownEl.className = 'countdown' + (extra ? ' ' + extra : '');
+  countdownEl.classList.remove('trigger');
+  void countdownEl.offsetWidth;
+  countdownEl.classList.add('trigger');
+}
+
+function countdownActive() {
+  return countdownStep >= 0;
+}
+
+function tickCountdown(now) {
+  if (!countdownActive()) return;
+  const elapsed = now - countdownBase;
+  const raw = Math.min(3, Math.floor(elapsed / 920));
+  if (raw !== countdownStep) {
+    countdownStep = raw;
+    if (raw < 3) {
+      countdownShow(String(3 - raw), raw === 2 ? 'count--one' : '');
+      audio.playCue(raw === 2 ? 440 : 620, 560, 0.14);
+    } else {
+      countdownShow('БОЙ!', 'count--fight');
+      audio.playCue(920, 1180, 0.16);
+      clearTimeout(stageTimer);
+      stageTimer = setTimeout(beginMatch, 420);
+    }
+  }
+  if (countdownStep === 3 && elapsed >= 3 * 920 + 420) beginMatch();
+}
+
+function showCountdown() {
+  clearTimeout(stageTimer);
+  stageTimer = 0;
+  stageAdvance = beginMatch;
+  countdownBase = performance.now();
+  countdownStep = 0;
+  const host = vsView.hidden ? towerView : vsView;
+  host.appendChild(countdownEl);
+  countdownEl.hidden = false;
+  countdownShow('3', '');
+  audio.playCue(520, 700, 0.13);
 }
 
 function beginMatch() {
@@ -785,12 +971,12 @@ function showVsSplash() {
   const isFinal = mode === 'tournament' && tournament.round === tournament.opponents.length - 1;
   vsSub.textContent = mode === 'tournament'
     ? (isFinal ? 'Финал турнира' : `Раунд ${tournament.round + 1} / ${tournament.opponents.length}`)
-    : 'Свободный бой';
+    : mode === 'training' ? 'Тренировка · манекен не отвечает' : 'Свободный бой';
   vsView.hidden = false;
   stageScreen.hidden = false;
   audio.playCue(520, 780, 0.14);
-  stageAdvance = beginMatch;
-  stageTimer = setTimeout(beginMatch, 1150);
+  stageAdvance = showCountdown;
+  stageTimer = setTimeout(showCountdown, 1150);
 }
 
 function showTowerScreen() {
@@ -841,10 +1027,17 @@ function showTowerScreen() {
 
 stageScreen.addEventListener('click', () => stageAdvance?.());
 
+document.querySelector('[data-skip]').addEventListener('click', event => {
+  event.stopPropagation();
+  stageAdvance?.();
+});
+
 function syncSoundUi() {
   const on = !audio.isMuted();
   soundToggle.setAttribute('aria-pressed', String(on));
-  soundToggle.textContent = on ? '🔊 Звук' : '🔇 Без звука';
+  soundToggle.querySelector('.sound-wave').toggleAttribute('hidden', !on);
+  soundToggle.querySelector('.sound-mute').toggleAttribute('hidden', on);
+  soundToggle.querySelector('.sound-label').textContent = on ? 'Звук' : 'Без звука';
 }
 
 function unlockAudio() {
@@ -863,10 +1056,44 @@ for (const ev of ['pointerdown', 'keydown']) {
 }
 
 backBtn.addEventListener('click', () => {
+  clearInputs();
+  if (overlayStep === 'location') {
+    overlayStep = 'fighter';
+    syncModeUi();
+    syncMatchupText();
+    return;
+  }
+  overlay.hidden = true;
   overlayStep = 'fighter';
+  modeScreen.hidden = false;
+  modeChoices[0].focus();
+});
+
+introStart.addEventListener('click', () => {
+  clearInputs();
+  introScreen.hidden = true;
+  modeScreen.hidden = false;
+  modeChoices[0].focus();
+});
+
+function pickMode(nextMode) {
+  mode = nextMode;
+  tournament = { active:false, round:0, opponents:getOpponents(selected[0]) };
+  if ((mode === 'versus' || mode === 'training') && selected[0] === selected[1]) {
+    selected[1] = getOpponents(selected[0])[0];
+  }
+  overlayStep = 'fighter';
+  modeScreen.hidden = true;
+  overlay.hidden = false;
   syncModeUi();
   syncMatchupText();
-});
+  reset();
+  telegram?.expand();
+}
+
+for (const btn of modeChoices) {
+  btn.addEventListener('click', () => pickMode(btn.dataset.modePick));
+}
 
 start.addEventListener('click',()=>{
   unlockAudio();
@@ -893,24 +1120,6 @@ start.addEventListener('click',()=>{
 });
 
 function buildPicker() {
-  for (const btn of document.querySelectorAll('.mode-btn')) {
-    btn.addEventListener('click', () => {
-      mode = btn.dataset.mode;
-      tournament = { active:false, round:0, opponents:getOpponents(selected[0]) };
-      if (mode === 'versus' && selected[0] === selected[1]) {
-        selected[1] = getOpponents(selected[0])[0];
-      }
-      syncModeUi();
-      reset();
-      syncMatchupText();
-    });
-  }
-  for (const btn of document.querySelectorAll('.side-btn')) {
-    btn.addEventListener('click', () => {
-      activeSide = Number(btn.dataset.pickSide);
-      syncModeUi();
-    });
-  }
   for (const [id, loc] of Object.entries(LOCATIONS)) {
     const card = document.createElement('button');
     card.type = 'button';
@@ -956,9 +1165,8 @@ function buildPicker() {
 
     card.append(tags, img, name);
     card.addEventListener('click', () => {
-      const targetSide = mode === 'tournament' ? 0 : activeSide;
-      selected[targetSide] = id;
-      if (targetSide === 0 && mode === 'tournament') {
+      selected[0] = id;
+      if (mode === 'tournament') {
         tournament = { active:false, round:0, opponents:getOpponents(id) };
       }
       syncModeUi();
@@ -1002,11 +1210,16 @@ Promise.all(Object.values(sprites).map(sprite=>new Promise((resolve,reject)=>{
   reset();
   start.disabled=false;
   picker.hidden=false;
+  introStart.disabled = false;
+  for (const btn of modeChoices) btn.disabled = false;
   syncModeUi();
   syncMatchupText();
   telegram?.ready();
   requestAnimationFrame(loop);
 }).catch(error=>{
+  introScreen.hidden = true;
+  modeScreen.hidden = true;
+  overlay.hidden = false;
   message.textContent='Арена не загрузилась. Обнови страницу.';
   telegram?.ready();
   console.error(error);
