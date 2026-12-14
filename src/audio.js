@@ -6,6 +6,7 @@ window.fightAudio = (() => {
   let master = null;
   let parkGain = null;
   let penoGain = null;
+  let ozonGain = null;
   let crowdBoost = null;
   let pinkBuf = null;
   let whiteBuf = null;
@@ -126,6 +127,36 @@ window.fightAudio = (() => {
     makeLoop(pinkBuf, 2.5).connect(shore).connect(shoreVol).connect(penoGain);
   }
 
+  function buildOzonBus() {
+    ozonGain = ctx.createGain();
+    ozonGain.gain.value = 0;
+    ozonGain.connect(master);
+
+    // Warm indoor room tone & soft TV static pulse
+    const room = ctx.createBiquadFilter();
+    room.type = 'lowpass';
+    room.frequency.value = 260;
+    const roomVol = ctx.createGain();
+    roomVol.gain.value = 0.042;
+    makeLoop(pinkBuf, 0.5).connect(room).connect(roomVol).connect(ozonGain);
+
+    const tvFilter = ctx.createBiquadFilter();
+    tvFilter.type = 'bandpass';
+    tvFilter.frequency.value = 1800;
+    tvFilter.Q.value = 2.6;
+    const tvVol = ctx.createGain();
+    addLfo(0.18, 0.008, tvVol.gain, 0.011);
+    makeLoop(whiteBuf, 0.1).connect(tvFilter).connect(tvVol).connect(ozonGain);
+
+    const hum = ctx.createOscillator();
+    const humVol = ctx.createGain();
+    hum.type = 'sine';
+    hum.frequency.value = 100;
+    addLfo(0.18, 0.004, humVol.gain, 0.008);
+    hum.connect(humVol).connect(ozonGain);
+    hum.start();
+  }
+
   function isActiveAudio() {
     return ctx && ctx.state === 'running' && !muted && !document.hidden;
   }
@@ -217,8 +248,10 @@ window.fightAudio = (() => {
     master.gain.setTargetAtTime(active ? 1 : 0, now, 0.08);
     parkGain.gain.cancelScheduledValues(now);
     penoGain.gain.cancelScheduledValues(now);
+    ozonGain.gain.cancelScheduledValues(now);
     parkGain.gain.setTargetAtTime(locationId === 'park' ? 0.85 : 0, now, 0.22);
     penoGain.gain.setTargetAtTime(locationId === 'peno' ? 0.95 : 0, now, 0.22);
+    ozonGain.gain.setTargetAtTime(locationId === 'ozon' ? 0.9 : 0, now, 0.22);
   }
 
   function unlock() {
@@ -234,6 +267,7 @@ window.fightAudio = (() => {
       createNoiseBuffers(ctx);
       buildParkBus();
       buildPenoBus();
+      buildOzonBus();
       scheduleWaveLap();
       scheduleBird();
     }

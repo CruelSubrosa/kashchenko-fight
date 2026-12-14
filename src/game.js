@@ -1,6 +1,7 @@
 'use strict';
 
 const {sprites, animations} = window.fightArt;
+if(!window.__errs) window.__errs = [];
 const audio = window.fightAudio;
 const canvas = document.querySelector('canvas');
 const ctx = canvas.getContext('2d');
@@ -14,6 +15,7 @@ const locPicker = document.querySelector('.loc-picker');
 const locMatchup = document.querySelector('#loc-matchup');
 const locGrid = document.querySelector('.loc-grid');
 const backBtn = document.querySelector('#back');
+const headerTitle = document.getElementById('header-title');
 const matchup = document.querySelector('#matchup');
 const mkGrid = document.querySelector('.mk-grid');
 const stageScreen = document.querySelector('#stage-screen');
@@ -33,7 +35,8 @@ const modeScreen = document.getElementById('mode-screen');
 const modeChoices = document.querySelectorAll('.mode-choice');
 const telegram = window.Telegram?.WebApp;
 const STORAGE_KEY = 'kashchenko_standings_v1';
-const ground = 603;
+const defaultGround = 603;
+const defaultBounds = [150, 1130];
 const artScale = .89;
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const keys = new Set();
@@ -43,21 +46,48 @@ const damage = {200:57, 220:117, 230:91, 250:53, 260:100, 270:90};
 const ROSTER = {
   flint: {
     name:'Патлач', genitive:'Патлача', maxHp:1000, speed:6, blockSpeed:3.7, jump:-9.5,
-    thumb:'assets/characters/flint/flint-9000-2.png', rebound:false, cpuActions:[220,220,200,250,260],
+    thumb:'assets/characters/flint/flint-9000-2.png', rebound:false, cpu:'rushdown', cpuActions:[220,220,200,250,260],
   },
   brick: {
     name:'Озон', genitive:'Озона', maxHp:1000, speed:5.8, blockSpeed:3.5, jump:-9.2,
-    thumb:'assets/characters/brick/brick-9000-2.png', rebound:true, cpuActions:[220,220,200,250],
+    thumb:'assets/characters/brick/brick-9000-2.png', rebound:true, cpu:'turtle', cpuActions:[220,220,200,250],
   },
   urban: {
     name:'Урбан', genitive:'Урбана', maxHp:1100, speed:5.2, blockSpeed:3.3, jump:-8.8,
-    thumb:'assets/characters/urban/urban-9000-2.png', rebound:true, cpuActions:[200,220,230,250,260],
+    thumb:'assets/characters/urban/urban-9000-2.png', rebound:true, cpu:'trickster', cpuActions:[200,220,230,250,260],
     damage:{200:60, 230:105},
   },
 };
+const CPU_PROFILES = {
+  rushdown: { chainW:30, zone:{ close:{step:14,jab:16,mid:15,low:10,super:8,jump:7,back:0,block:18},
+                                  mid:{step:16,jab:11,mid:13,low:8,super:12,jump:11,back:2,block:14},
+                                  far:{step:22,jab:5,mid:9,low:4,super:14,jump:8,back:0,block:9} }, drift:'in' },
+  turtle:   { chainW:10, zone:{ close:{step:4,jab:8,mid:10,low:6,super:2,jump:3,back:16,block:30},
+                                  mid:{step:10,jab:12,mid:12,low:8,super:4,jump:5,back:8,block:24},
+                                  far:{step:18,jab:6,mid:9,low:5,super:4,jump:4,back:6,block:14} }, drift:'out' },
+  trickster:{ chainW:34, zone:{ close:{step:10,jab:12,mid:10,low:12,super:6,jump:16,back:6,block:16},
+                                  mid:{step:12,jab:9,mid:11,low:12,super:9,jump:16,back:8,block:12},
+                                  far:{step:16,jab:5,mid:8,low:9,super:10,jump:12,back:10,block:10} }, drift:'mix' },
+  zoner:    { chainW:14, zone:{ close:{step:3,jab:6,mid:8,low:5,super:2,jump:4,back:22,block:22},
+                                  mid:{step:8,jab:10,mid:10,low:7,super:5,jump:9,back:14,block:16},
+                                  far:{step:20,jab:9,mid:11,low:6,super:6,jump:6,back:4,block:12} }, drift:'out' },
+};
+const CPU_CHAINS = {
+  rushdown:[[200,220],[220,250,'m:230|200'],[250,220,220]],
+  turtle:[[121,'m:220|200'],[150,200],[200,200]],
+  trickster:[['m:250|260',220,'m:50|11'],[200,'m:220|250'],[50,250,'m:220|200']],
+  zoner:[[200,220],[220,'m:200|250']],
+};
+function cpuTier(){ return (mode==='tournament' && tournament.active) ? Math.min(2, tournament.stage-1) : 1; }
+function cpuCfg(){ return TOURNAMENT.ai[cpuTier()] || TOURNAMENT.ai[1]; }
+function cpuReactFrames(){ const c=cpuCfg().react; return c[0]+Math.floor(Math.random()*(c[1]-c[0]+1)); }
+function cpuWeighted(cands, bias){ const pool=[]; for (const k of Object.keys(cands)){ const w=(cands[k]||0)+(bias[k]||0); if (w>0) pool.push([k,w]); } if (!pool.length) return null; let t=0; for (const p of pool) t+=p[1]; let r=Math.random()*t; for (const p of pool){ r-=p[1]; if (r<0) return p[0]; } return pool[0][0]; }
+function cpuClassify(code){ return code===50 ? 'jump' : (code===250||code===260) ? 'kick' : (code===200) ? 'jab' : 'other'; }
+function cpuSpamBoost(f, cfg, bias){ if (!f._rep) return; const t = f._lastCode ? cpuClassify(f._lastCode) : null; if (t === 'kick') { f.wantLowBlock = 16; bias.crouch = (bias.crouch || 0) + 40; } if (t === 'jump'){ bias.mid = (bias.mid || 0) + 30; bias.super = (bias.super || 0) + 10; } if (t === 'jab') bias.block = (bias.block || 0) + 14; }
 const LOCATIONS = {
   park: {
     name:'Кащенко',
+    headerTitle:'Напротив Кащенко',
     sub:'Лесная поляна и зрители',
     thumb:'assets/locations/park/park-0-0.jpg',
     hasChase:true,
@@ -79,19 +109,78 @@ const LOCATIONS = {
     ],
     particles:['#fff4cc78', '#b8e4fa70'],
   },
+  ozon: {
+    name:'Хата Озона',
+    sub:'Обои, шарики и телек',
+    thumb:'assets/locations/ozon/ozon-0-0.jpg',
+    ground: 646,
+    bounds: [195, 1020],
+    hasChase:false,
+    drawAmbient: drawOzonRoom,
+    layers:[
+      {key:'ozon-0-0', x:0, y:0},
+    ],
+    particles:['#fff6d870', '#dcebff68'],
+  },
 };
+
+const TOURNAMENT = {
+  stages: 2,
+  locationOrder: ['park', 'peno', 'ozon'],
+  ai: [
+    { react:[18,25], err:0.45, chain:2, spam:5, cadence:16, blockPct:30 },
+    { react:[12,16], err:0.25, chain:3, spam:4, cadence:12, blockPct:40 },
+    { react:[7,10], err:0.08, chain:4, spam:2, cadence:9, blockPct:48 },
+  ],
+  continueSeconds: 10,
+  intermissionSeconds: 3,
+  winPoints: 3,
+  finalMessage: 'Чемпион Кащенко',
+};
+
+function shuffle(items) {
+  const out = items.slice();
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+function tournamentLocationsFor(count) {
+  const out = [];
+  let prev = null;
+  const pool = shuffle(TOURNAMENT.locationOrder);
+  for (let i = 0; i < count; i++) {
+    let pick = pool[i % pool.length];
+    if (pick === prev) pick = pool[(i + 1) % pool.length];
+    out.push(pick);
+    prev = pick;
+  }
+  return out;
+}
+
+function currentGround() {
+  return LOCATIONS[selectedLocation]?.ground ?? defaultGround;
+}
+
+function currentBounds() {
+  return LOCATIONS[selectedLocation]?.bounds ?? defaultBounds;
+}
 const selected = ['urban', 'brick'];
 let selectedLocation = 'park';
 let overlayStep = 'fighter';
 let mode = 'versus';
-let tournament = { active:false, round:0, opponents:[] };
+const tournamentSession = { active:false, stage:0, hero:null, opponents:[], locations:[], beaten:[], score:0, continueLeft:0, intermissionTimer:0, aiTier:0 };
+const tournament = tournamentSession;
 let standings = loadStandings();
 let resetTimer = 0;
 let stageTimer = 0;
+let stageCueTimer = 0;
 let countdownStep = -1;
 let countdownBase = 0;
 let stageAdvance = null;
-let fighters, ticks, chase, cooldown, sparks, running;
+let fighters, ticks, chase, cooldown, sparks, running, ko;
 const crowd = [
   // Centers and upper-body bounds in the original park background.
   {x:368, top:266, bottom:408, radius:47},
@@ -157,19 +246,19 @@ function syncModeUi() {
   const isTour = mode === 'tournament';
   const isLoc = overlayStep === 'location';
   if (!start.disabled) {
-    picker.hidden = isLoc;
-    locPicker.hidden = !isLoc;
+    picker.hidden = isLoc || (isTour && tournament.active);
+    locPicker.hidden = isTour || !isLoc;
   }
   if (isTour) {
     const opps = tournament.active ? tournament.opponents : getOpponents(selected[0]);
-    const r = tournament.active ? tournament.round : 0;
-    selected[1] = opps[r];
+    const r = tournament.active ? tournament.stage - 1 : 0;
+    selected[1] = opps[r] || selected[1];
     if (!running) {
-      start.textContent = isLoc
-        ? 'Начать турнир'
-        : tournament.active
-          ? `Финал (${r + 1}/${opps.length})`
-          : 'Выбрать арену';
+      const fs = tournament.active ? `Этап ${r + 1}/${opps.length}` : 'Начать турнир';
+      start.textContent = overlayStep === 'intermission' ? 'Дальше'
+        : overlayStep === 'continue' ? 'Продолжить (этап заново)'
+        : overlayStep === 'victory' ? 'Главное меню'
+        : fs;
     }
   } else if (!running) {
     start.textContent = isLoc ? 'Начать бой' : 'Выбрать арену';
@@ -193,22 +282,35 @@ function syncModeUi() {
   }
 }
 
-function syncMatchupText() {
+function syncMatchupText(preserveMessage = false) {
   const [a, b] = selected.map(id => ROSTER[id]);
-  const loc = LOCATIONS[selectedLocation].name;
-  arenaEl.setAttribute('aria-label', loc);
-  matchup.textContent = mode === 'tournament'
-    ? `Турнир · ${loc} · ${a.name} · ${b.name}`
-    : `${loc} · ${a.name} · ${b.name}`;
+  const loc = LOCATIONS[selectedLocation];
+  const onMap = !stageScreen.hidden || running || Boolean(ko);
+  arenaEl.setAttribute('aria-label', onMap ? loc.name : 'Арена');
+  if (headerTitle) {
+    headerTitle.textContent = onMap ? (loc.headerTitle || loc.name) : '';
+    headerTitle.hidden = !onMap;
+  }
+  if (mode === 'tournament') {
+    matchup.textContent = onMap
+      ? `Турнир · ${a.name} · ${b.name}`
+      : `Турнир · ${a.name}`;
+  } else {
+    matchup.textContent = onMap && mode === 'training'
+      ? `Тренировка · ${a.name} · ${b.name}`
+      : `${a.name} · ${b.name}`;
+  }
   locMatchup.textContent = mode === 'tournament'
     ? `Турнир: ${a.name} против всех`
     : `${a.name} против ${b.genitive}`;
-  if (overlayStep === 'location') {
-    message.textContent = 'Выбери арену';
-  } else if (!running && !tournament.active) {
-    message.textContent = mode === 'tournament'
-      ? `Турнир: ${a.name} против всех`
-      : `${a.name} против ${b.genitive}`;
+  if (!preserveMessage) {
+    if (overlayStep === 'location') {
+      message.textContent = 'Выбери арену';
+    } else if (!running && !tournament.active) {
+      message.textContent = mode === 'tournament'
+        ? `Турнир: ${a.name} против всех`
+        : `${a.name} против ${b.genitive}`;
+    }
   }
 }
 
@@ -300,15 +402,18 @@ function held(code) {
 function fighter(name, x, facing) {
   const spec = ROSTER[name];
   return {name, x, facing, hp:spec.maxHp, maxHp:spec.maxHp, y:0, vy:0, action:0, time:0,
-    attack:0, connected:false, stun:0, knock:0, block:false, crouch:false, rebound:0, series:0, lastHit:-200};
+    attack:0, connected:false, stun:0, knock:0, block:false, crouch:false, rebound:0, series:0, lastHit:-200,
+    energy:0, mem:[], react:0, breathe:0, chain:[], chainIdx:0, _cd:Math.floor(Math.random()*7), _pa:0, _rep:0, _lastCode:0, wantLowBlock:0, cpu:false};
 }
 
 function reset() {
   fighters = [fighter(selected[0],365,1), fighter(selected[1],915,-1)];
+  fighters[1].cpu = true;
   ticks = 0;
   chase = -1;
   cooldown = 0;
   sparks = [];
+  ko = null;
 }
 
 function move(f, action) {
@@ -344,6 +449,8 @@ function resolveAttack(f, limb) {
 function attack(f, action) {
   const resolved = animations[f.name][action] ? action : 220;
   if (f.stun || f.y || f.attack) return;
+  if (f.cpu && resolved === 230 && f.energy < 60) { attack(f, 220); return; }
+  if (f.cpu && resolved === 230) f.energy -= 60;
   f.attack = resolved;
   f.connected = false;
   f.block = false;
@@ -364,21 +471,129 @@ function inputPlayer(f) {
 }
 
 function inputCpu(f, enemy) {
-  if (mode === 'training') { f.block = false; return 0; }
+  if (mode === 'training') { f.block = false; f.crouch = false; return 0; }
   const spec = ROSTER[f.name];
-  const distance = Math.abs(f.x-enemy.x);
-  f.block = enemy.attack > 0 && distance < 285 && ticks % 67 < 30;
-  if (f.block) return 150;
-  if (f.rebound > 0 && distance < 200) attack(f,270);
-  if (!f.attack && distance < 228 && ticks % 15 === 0) {
-    const choices = spec.cpuActions;
-    attack(f,choices[Math.floor(Math.random()*choices.length)]);
+  const prof = CPU_PROFILES[spec.cpu] || CPU_PROFILES.rushdown;
+  const cfg = cpuCfg();
+  const d = Math.abs(f.x - enemy.x);
+  const zone = d < 120 ? 'close' : d < 265 ? 'mid' : 'far';
+
+  // --- 3. reaction buffer: bot "notices" enemy attack start only after N frames
+  if (enemy.attack > 0 && !f._rn) { f._rn = 1; f.react = cpuReactFrames(); }
+  if (!enemy.attack) { f._rn = 0; f.react = 0; }
+  if (f.react > 0) f.react--;
+  const reacting = enemy.attack > 0 && f.react > 0;
+
+  // --- 5. spam memory: count each new attack start (consecutive same move repeats)
+  if (enemy.attack > 0) {
+    if (!f._pa) { // first frame of this attack burst
+      f._rep = (f._lastCode === enemy.attack) ? (f._rep || 0) + 1 : 1;
+      f._lastCode = enemy.attack;
+    }
   }
-  if (!f.attack && distance >= 195) {
-    f.x += (spec.speed * .52) * f.facing;
-    return 20;
+  if (!enemy.attack) f._pa = 0; else f._pa = 1;
+
+  // --- 7. breathing: short neutral pauses
+  if (f.breathe > 0) { f.breathe--; cpuFootwork(f, prof, d); return 0; }
+
+  // --- 2+3. delayed, error-prone block decision
+  f.block = false; f.crouch = false;
+  const turtleUp = prof === CPU_PROFILES.turtle;
+  if (enemy.attack > 0 && d < 290 && !reacting && !f.attack) {
+    const want = Math.random() * 100 < (prof.zone[zone].block || 18) * (f.hp < f.maxHp * 0.35 ? (turtleUp ? 1.9 : prof === CPU_PROFILES.zoner ? 1.2 : 1) : 1);
+    if (want && Math.random() >= cfg.err) {
+      f.block = true;
+      const low = enemy.attack === 250 || enemy.attack === 260 || f.wantLowBlock > 0;
+      const crouchBoost = f.wantLowBlock > 0 || (bias.crouch || 0) > 0;
+      f.crouch = crouchBoost ? (Math.random() < 0.9) : (low ? (Math.random() < 0.74) : (Math.random() < 0.26));
+      // error: misread high/low switch
+      if (low && Math.random() < cfg.err) f.crouch = false;
+      f.block = f.crouch ? true : f.block;
+      if (f.crouch) return 121;
+      return 150;
+    }
   }
-  return 0;
+  if (f.wantLowBlock > 0) f.wantLowBlock--;
+
+  // --- 6. HP / energy tactics
+  const botLow = f.hp < f.maxHp * 0.35;
+  const youLow = enemy.hp < enemy.maxHp * 0.3;
+  const bias = {};
+  if (botLow) { if (prof === CPU_PROFILES.turtle) { bias.block = 20; bias.back = 18; } else if (prof === CPU_PROFILES.zoner) { bias.back = 18; bias.jump = 8; } else { bias.step = 16; bias.super = 10; } }
+  if (youLow) { bias.jab = 12; bias.mid = 14; bias.step = 10; }
+  if (f.energy >= 60) bias.super = (bias.super || 0) + 22;
+  if (f._rep >= cfg.spam) { cpuSpamBoost(f, cfg, bias); }
+  const pick = prof.zone[zone];
+
+  // --- 4. micro-chains: advance or start
+  const cadence = cfg.cadence + f._cd;
+  const every = d < 180 ? Math.max(4, Math.floor(cadence / 2)) : cadence;   // pressure when close
+  if (!f.attack && ticks % every === 0) {
+    let act = null;
+    if (f.chain.length && f.chainIdx < f.chain.length) {
+      act = cpuChainStep(f, cfg);
+    } else {
+      f.chain = [];
+      if (Math.random() < (prof.chainW / 100)) {
+        const pool = CPU_CHAINS[spec.cpu] || CPU_CHAINS.rushdown;
+        f.chain = pool[Math.floor(Math.random() * pool.length)].slice();
+        f.chainIdx = 0;
+        act = cpuChainStep(f, cfg);
+        f.breathe = 0;
+      }
+      if (!act && Math.random() < 0.2) { f.breathe = 16 + Math.floor(Math.random()*33); cpuFootwork(f, prof, d); return 0; }
+    }
+    if (act) { commitCpuAct(f, act, spec); return 200; }
+
+    // --- 2. weighted single action by zone
+    const key = cpuWeighted(pick, bias);
+    if (key) {
+      const code = key === 'super' ? 230 : (key === 'jab') ? 200 : (key === 'mid') ? 220 : (key === 'low') ? (spec.cpuActions.includes(250) ? 250 : 260) : key === 'jump' ? 50 : null;
+      if (key === 'step') { f.x += (spec.speed * .6) * f.facing; return 20; }
+      if (key === 'back') { f.x -= (spec.speed * .45) * f.facing; return 20; }
+      if (key === 'jump') { if (!f.y && !f.vy) { f.vy = spec.jump; f.crouch = false; } return 50; }
+      if (key === 'crouch') { f.crouch = true; return 11; }
+      if (key === 'block') { f.block = true; return Math.random() < 0.3 ? 121 : 150; }
+      if (key === 'super' && f.energy < 60) return 20;
+      commitCpuAct(f, code !== null ? code : spec.cpuActions[Math.floor(Math.random()*spec.cpuActions.length)], spec);
+      return 200;
+    }
+  }
+
+  // --- 2. keep distance per archetype (footwork when not attacking)
+  cpuFootwork(f, prof, d);
+  return 20;
+}
+
+function cpuFootwork(f, prof, d) {
+  const spec = ROSTER[f.name];
+  const s = spec.speed;
+  if (prof.drift === 'in') {
+    if (d > 130) { f.x += (s * .75) * f.facing; }           // close hard until near
+    else if (d < 85) { f.x -= (s * .3) * f.facing; }         // don't hug
+  } else if (prof.drift === 'out') {
+    if (d < 170) { f.x -= (s * .55) * f.facing; }            // keep distance
+    else if (d > 340) { f.x += (s * .3) * f.facing; }        // don't escape the screen
+  } else if (prof.drift === 'mix') {
+    if (d > 220 && Math.random() < .6) { f.x += (s * .5) * f.facing; }
+    else if (d < 130 && Math.random() < .5) { f.x -= (s * .4) * f.facing; }
+  }
+}
+
+function cpuChainStep(f, cfg) {
+  const raw = f.chain[f.chainIdx++];
+  if (raw === 'mix' || (typeof raw === 'string' && raw.startsWith('m:'))) {
+    const opts = (raw === 'mix') ? [250,220] : raw.slice(2).split('|').map(Number);
+    return opts[Math.random() < 0.5 + cfg.err * 0.5 ? 0 : 1];
+  }
+  if (typeof raw === 'string') return Number(raw);
+  return raw;
+}
+
+function commitCpuAct(f, act, spec) {
+  if (act === 230 && f.energy < 60) { attack(f, 220); return; }
+  if (f.crouch && act === 250) f.wantLowBlock = 0;
+  attack(f, act);
 }
 
 function advance(f, enemy, cpu) {
@@ -413,13 +628,15 @@ function hitBox(f) {
   const [left,top,right,bottom]=frame.box;
   const x1=f.x+(left+frame.x)*artScale*f.facing;
   const x2=f.x+(right+frame.x)*artScale*f.facing;
+  const g = currentGround();
   return {left:Math.min(x1,x2), right:Math.max(x1,x2),
-    top:ground+f.y+(top+frame.y)*artScale, bottom:ground+f.y+(bottom+frame.y)*artScale};
+    top:g+f.y+(top+frame.y)*artScale, bottom:g+f.y+(bottom+frame.y)*artScale};
 }
 
 function strike(f, victim, box, action) {
+  const g = currentGround();
   if (!box || box.right < victim.x-77 || box.left > victim.x+77 ||
-      box.bottom < ground+victim.y-(victim.crouch?225:360) || box.top > ground+victim.y) return;
+      box.bottom < g+victim.y-(victim.crouch?225:360) || box.top > g+victim.y) return;
   const blocked = victim.block && !victim.attack && !victim.y && (action !== 250 || victim.crouch);
   const hitDamage = ROSTER[f.name].damage?.[action] ?? damage[action];
   victim.hp = Math.max(0,victim.hp-(blocked ? 4 : hitDamage));
@@ -433,6 +650,7 @@ function strike(f, victim, box, action) {
     victim.series = 0;
     f.series = ticks-f.lastHit <= 120 ? f.series+1 : 1;
     f.lastHit = ticks;
+    if (f.cpu) f.energy = Math.min(100, f.energy + 12);
     if (LOCATIONS[selectedLocation].hasChase && f.series >= 3 && ticks >= cooldown) {
       chase = ticks;
       cooldown = ticks+720;
@@ -442,6 +660,205 @@ function strike(f, victim, box, action) {
   }
   sparks.push({x:victim.x-f.facing*54,y:(box.top+box.bottom)/2,age:0,blocked});
   audio.playHit(hitDamage >= 90, blocked);
+}
+
+function resetTournamentSession() {
+  tournament.active=false; tournament.stage=0; tournament.hero=null;
+  tournament.opponents=[]; tournament.locations=[]; tournament.beaten=[];
+  tournament.score=0; tournament.continueLeft=0; tournament.intermissionTimer=0; tournament.aiTier=0;
+}
+
+function beginTournament() {
+  resetTournamentSession();
+  tournament.active=true;
+  tournament.hero = selected[0];
+  const opps = shuffle(getOpponents(selected[0]));
+  tournament.opponents = opps;
+  tournament.locations = tournamentLocationsFor(opps.length);
+  tournament.stage = 1;
+  tournament.beaten = [];
+  tournament.score = 0;
+  tournament.aiTier = 0;
+  selected[1] = opps[0];
+  selectedLocation = tournament.locations[0];
+  audio.setLocation(selectedLocation);
+  syncMatchupText();
+}
+
+function advanceTournamentStage() {
+  if (!tournament.active) return;
+  tournament.intermissionTimer = 0;
+  tournament.stage++;
+  tournament.aiTier = Math.min(TOURNAMENT.ai.length - 1, tournament.stage - 1);
+  selected[1] = tournament.opponents[tournament.stage - 1];
+  selectedLocation = tournament.locations[tournament.stage - 1] || selectedLocation;
+  audio.setLocation(selectedLocation);
+  clearStageScreen();
+  clearInputs();
+  reset();
+  overlay.hidden = true;
+  overlayStep = 'fighter';
+  showTowerScreen();
+}
+
+function showTournamentIntermission() {
+  overlay.hidden = false;
+  overlayStep = 'intermission';
+  syncModeUi();
+  const next = tournament.stage;
+  const foes = tournament.opponents;
+  message.textContent =
+    `Этап ${tournament.stage} пройден · Следующий: ${ROSTER[foes[next]].name} · ${LOCATIONS[tournament.locations[next]].name}`;
+  start.textContent = 'Дальше';
+  tournament.intermissionTimer = TOURNAMENT.intermissionSeconds * 60;
+}
+
+function showTournamentContinue(opponentName) {
+  overlay.hidden = false;
+  overlayStep = 'continue';
+  syncModeUi();
+  message.textContent = `Продолжить? ${TOURNAMENT.continueSeconds}`;
+  start.textContent = 'Продолжить (этап заново)';
+  tournament.continueLeft = TOURNAMENT.continueSeconds * 60;
+  tournament.continueSec = TOURNAMENT.continueSeconds;
+}
+
+function showTournamentVictory(name) {
+  tournament.active = false;
+  overlayStep = 'victory';
+  overlay.hidden = false;
+  syncModeUi();
+  message.textContent = `${TOURNAMENT.finalMessage}: ${ROSTER[name].name}! · Очки: ${tournament.score}`;
+  start.textContent = 'Главное меню';
+}
+
+function restartCurrentStage() {
+  if (!tournament.active) return;
+  selected[1] = tournament.opponents[tournament.stage - 1];
+  selectedLocation = tournament.locations[tournament.stage - 1] || selectedLocation;
+  audio.setLocation(selectedLocation);
+  syncMatchupText();
+  clearStageScreen();
+  clearInputs();
+  reset();
+  overlay.hidden = true;
+  overlayStep = 'fighter';
+  showVsSplash();
+}
+
+function endTournamentSession() {
+  resetTournamentSession();
+  overlay.hidden = true;
+  overlayStep = 'fighter';
+  modeScreen.hidden = false;
+  modeChoices[0].focus();
+  syncModeUi();
+  syncMatchupText();
+}
+
+function finishMatch(a, b, draw, leftWon) {
+  audio.playCue(draw ? 360 : leftWon ? 620 : 280, draw ? 300 : leftWon ? 880 : 160, 0.22);
+
+  if (mode === 'tournament') {
+    if (draw) {
+      showTournamentContinue(ROSTER[b.name].name);
+    } else if (leftWon) {
+      tournament.beaten.push(b.name);
+      tournament.score += TOURNAMENT.winPoints;
+      const nextStage = tournament.stage + 1;
+      if (nextStage <= tournament.opponents.length) {
+        showTournamentIntermission();
+      } else {
+        showTournamentVictory(a.name);
+      }
+    } else {
+      showTournamentContinue(ROSTER[b.name].name);
+    }
+    syncMatchupText(true);
+    return;
+  } else {
+    recordMatchResult(a.name, b.name, a.hp, b.hp, null);
+    overlayStep = 'fighter';
+    syncModeUi();
+    if (draw) {
+      message.textContent='Ничья';
+    } else {
+      const winner=ROSTER[(leftWon?a:b).name].name;
+      message.textContent=a.name===b.name?`${winner} (${leftWon?'слева':'справа'}) победил`:`${winner} победил`;
+    }
+    start.textContent='Реванш';
+  }
+  overlay.hidden=false;
+  syncMatchupText(true);
+}
+
+function updateKo() {
+  if (!ko) return;
+  sparks = sparks.filter(spark => ++spark.age < 13);
+  const { winner, loser, leftWon } = ko;
+  winner.time++;
+
+  if (!ko.landed) {
+    const [minX, maxX] = currentBounds();
+    loser.x += ko.vx;
+    if (loser.x <= minX || loser.x >= maxX) {
+      loser.x = Math.max(minX, Math.min(maxX, loser.x));
+      ko.vx *= -.35;
+    }
+    ko.vx *= .985;
+    loser.y += loser.vy;
+    loser.vy += .56;
+    if (loser.y >= 0) {
+      loser.y = 0;
+      if (!ko.bounced && loser.vy > 3) {
+        ko.bounced = true;
+        loser.vy = -3.4;
+        ko.vx *= .45;
+        move(loser, 5150);
+        audio.playHit(false, true);
+      } else {
+        loser.vy = 0;
+        ko.vx = 0;
+        ko.landed = true;
+        move(winner, 180);
+        audio.playCue(leftWon ? 620 : 280, leftWon ? 880 : 160, 0.22);
+      }
+    }
+    loser.time++;
+    return;
+  }
+
+  ko.layTicks++;
+  if (ko.layTicks >= 120) {
+    ko = null;
+    finishMatch(fighters[0], fighters[1], false, leftWon);
+  }
+}
+
+function tickTournamentOverlay() {
+  if (mode !== 'tournament' || !tournament.active) return;
+  if (overlayStep === 'intermission') {
+    if (tournament.intermissionTimer > 0) {
+      tournament.intermissionTimer--;
+      if (tournament.intermissionTimer % 60 === 0) {
+        const nextIdx = tournament.stage;
+        message.textContent = `Этап ${tournament.stage} пройден · Следующий: ${ROSTER[tournament.opponents[nextIdx]]?.name ?? '—'} · ${LOCATIONS[tournament.locations[nextIdx]]?.name ?? '—'}`;
+      }
+    } else {
+      advanceTournamentStage();
+    }
+  } else if (overlayStep === 'continue') {
+    if (tournament.continueLeft > 0) {
+      tournament.continueLeft--;
+      const sec = Math.ceil((tournament.continueLeft + 1) / 60);
+      if (sec !== tournament.continueSec) {
+        tournament.continueSec = sec;
+        message.textContent = `Продолжить? ${sec}`;
+      }
+    } else {
+      endTournamentSession();
+    }
+  }
 }
 
 function update() {
@@ -461,7 +878,8 @@ function update() {
     a.x-=push*sign;
     b.x+=push*sign;
   }
-  for(const f of fighters) f.x=Math.max(150,Math.min(1130,f.x));
+  const [minX, maxX] = currentBounds();
+  for(const f of fighters) f.x=Math.max(minX,Math.min(maxX,f.x));
   const boxA=hitBox(a);
   const boxB=hitBox(b);
   const actionA=a.attack;
@@ -471,73 +889,50 @@ function update() {
   sparks = sparks.filter(spark => ++spark.age < 13);
   if (mode !== 'training' && (!a.hp || !b.hp || ticks>=3600)) {
     running=false;
-    for (const f of fighters) {
-      f.attack=0;
-      f.y=0;
-    }
+    clearInputs();
     const draw = a.hp===b.hp;
     const leftWon = a.hp>b.hp;
     if (draw) {
-      for (const f of fighters) move(f,0);
-    } else {
-      move(a,leftWon?180:5150);
-      move(b,leftWon?5150:180);
+      for (const f of fighters) {
+        f.attack=0;
+        f.y=0;
+        move(f,0);
+      }
+      finishMatch(a, b, true, false);
+      return;
     }
-    audio.playCue(draw ? 360 : leftWon ? 620 : 280, draw ? 300 : leftWon ? 880 : 160, 0.22);
+    const winner = leftWon ? a : b;
+    const loser = leftWon ? b : a;
+    winner.attack = 0;
+    winner.y = 0;
+    winner.vy = 0;
+    move(winner, 0);
 
-    if (mode === 'tournament') {
-      if (draw) {
-        recordMatchResult(a.name, b.name, a.hp, b.hp, null);
-        overlayStep = 'fighter';
-        syncModeUi();
-        message.textContent = 'Ничья: переигровка раунда';
-        start.textContent = 'Повторить';
-      } else if (leftWon) {
-        const nextRound = tournament.round + 1;
-        if (nextRound < tournament.opponents.length) {
-          recordMatchResult(a.name, b.name, a.hp, b.hp, null);
-          tournament.round = nextRound;
-          selected[1] = tournament.opponents[nextRound];
-          overlayStep = 'fighter';
-          syncModeUi();
-          syncMatchupText();
-          const finalStep = nextRound === tournament.opponents.length - 1;
-          message.textContent = `Победа! ${finalStep ? 'Финал' : `Бой ${nextRound + 1}`}: ${ROSTER[a.name].name} против ${ROSTER[selected[1]].genitive}`;
-          start.textContent = `${finalStep ? 'Финал' : 'Дальше'} (${nextRound + 1}/${tournament.opponents.length})`;
-        } else {
-          recordMatchResult(a.name, b.name, a.hp, b.hp, a.name);
-          tournament.active = false;
-          overlayStep = 'fighter';
-          syncModeUi();
-          message.textContent = `Чемпион Кащенко: ${ROSTER[a.name].name}!`;
-          start.textContent = 'Новый турнир';
-        }
-      } else {
-        recordMatchResult(a.name, b.name, a.hp, b.hp, null);
-        const stage = tournament.round === 0
-          ? `на 1/${tournament.opponents.length}`
-          : tournament.round === tournament.opponents.length - 1
-            ? 'в финале'
-            : `в раунде ${tournament.round + 1}`;
-        tournament.active = false;
-        overlayStep = 'fighter';
-        syncModeUi();
-        message.textContent = `${ROSTER[b.name].name} победил: выбыл ${stage}`;
-        start.textContent = 'Новый турнир';
-      }
+    loser.attack = 0;
+    loser.stun = 0;
+    loser.block = false;
+    loser.crouch = false;
+    const fly = !loser.hp;
+    const dir = loser.x >= winner.x ? 1 : -1;
+    loser.facing = -dir;
+    if (fly) {
+      move(loser, 5030);
+      loser.vy = -9.8;
     } else {
-      recordMatchResult(a.name, b.name, a.hp, b.hp, null);
-      overlayStep = 'fighter';
-      syncModeUi();
-      if (draw) {
-        message.textContent='Ничья';
-      } else {
-        const winner=ROSTER[(leftWon?a:b).name].name;
-        message.textContent=a.name===b.name?`${winner} (${leftWon?'слева':'справа'}) победил`:`${winner} победил`;
-      }
-      start.textContent='Реванш';
+      loser.y = 0;
+      loser.vy = 0;
+      move(loser, 5150);
+      move(winner, 180);
     }
-    overlay.hidden=false;
+    ko = {
+      winner,
+      loser,
+      leftWon,
+      vx: fly ? dir * 7.8 : 0,
+      landed: !fly,
+      bounced: !fly,
+      layTicks: 0,
+    };
   }
 }
 
@@ -553,7 +948,7 @@ function drawSprite(key, x,y,scale=1,face=1,flip='') {
 
 function drawFighter(f) {
   const frame=frameAt(framesFor(f.name,f.action),f.time,!f.attack && !f.stun);
-  drawSprite(frame.key,f.x+frame.x*f.facing*artScale,ground+f.y+frame.y*artScale,artScale,f.facing,frame.flip);
+  drawSprite(frame.key,f.x+frame.x*f.facing*artScale,currentGround()+f.y+frame.y*artScale,artScale,f.facing,frame.flip);
 }
 
 function roundRectPath(x, y, w, h, r) {
@@ -743,8 +1138,75 @@ function drawPenoBoat(seconds) {
   ctx.restore();
 }
 
+function drawOzonRoom(seconds) {
+  const t = reducedMotion.matches ? 0 : seconds;
+  // Slow white TV flicker cycle + subtle shimmer
+  const wave = 0.5 - 0.5 * Math.cos(t * 1.15);
+  const shimmer = reducedMotion.matches ? 1 : (0.86 + 0.14 * Math.sin(t * 6.4));
+  const glow = reducedMotion.matches ? 0.35 : Math.pow(wave, 1.35) * shimmer;
+
+  ctx.save();
+  if (glow > 0.02) {
+    // Soft ambient white wash cast onto wallpaper around TV
+    const bloom = ctx.createRadialGradient(1026, 165, 16, 1026, 165, 225);
+    bloom.addColorStop(0, `rgba(244, 249, 255, ${(0.28 * glow).toFixed(3)})`);
+    bloom.addColorStop(1, 'rgba(244, 249, 255, 0)');
+    ctx.fillStyle = bloom;
+    ctx.beginPath();
+    ctx.arc(1026, 165, 225, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Inner perspective TV glass quad
+    ctx.beginPath();
+    ctx.moveTo(950, 114);
+    ctx.lineTo(1108, 57);
+    ctx.lineTo(1108, 241);
+    ctx.lineTo(950, 242);
+    ctx.closePath();
+    const screenGrad = ctx.createLinearGradient(950, 114, 1108, 241);
+    screenGrad.addColorStop(0, `rgba(255, 255, 255, ${(0.92 * glow).toFixed(3)})`);
+    screenGrad.addColorStop(1, `rgba(228, 240, 255, ${(0.82 * glow).toFixed(3)})`);
+    ctx.fillStyle = screenGrad;
+    ctx.fill();
+  }
+
+  // Ginger guy standing beside TV thoughtfully poking the screen
+  const guy = sprites['ozon-guy']?.image;
+  if (guy) {
+    const gx = 862;
+    const gy = 140;
+    const bob = reducedMotion.matches ? 0 : Math.sin(t * 1.6) * 0.7;
+    const poke = reducedMotion.matches ? 0 : Math.max(0, Math.sin(t * 2.1)) * Math.pow(Math.max(0, Math.sin(t * 6.3)), 2);
+
+    ctx.fillStyle = '#18100978';
+    ctx.beginPath();
+    ctx.ellipse(gx + 46, gy + 324, 34, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.drawImage(guy, 0, 0, 92, 328, gx, gy + bob * 0.4, 92, 328);
+
+    ctx.save();
+    ctx.translate(gx + 91 + poke * 2.5, gy + 96 + bob * 0.4);
+    ctx.rotate(-0.04 + poke * 0.08);
+    ctx.drawImage(guy, 90, 64, 38, 64, -1, -32, 38, 64);
+    ctx.restore();
+
+    if (glow > 0.06) {
+      const cast = ctx.createRadialGradient(965, 210, 4, 965, 210, 76);
+      cast.addColorStop(0, `rgba(255, 255, 255, ${(0.18 * glow).toFixed(3)})`);
+      cast.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = cast;
+      ctx.beginPath();
+      ctx.arc(965, 210, 76, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
 function draw(now) {
   ctx.clearRect(0,0,1280,720);
+  if (!running && !ko && stageScreen.hidden) return;
   const loc = LOCATIONS[selectedLocation];
   const [background, ...overlays] = loc.layers;
   drawSprite(background.key, background.x, background.y);
@@ -764,11 +1226,22 @@ function draw(now) {
       drawSprite('flint-'+(8100+i)+'-'+frame,x,480+i*16,1.58);
     }
   }
+  const g = currentGround();
   for(const f of fighters) {
-    ctx.fillStyle='#1b181288';
+    const air = Math.max(.45, 1 + f.y / 320);
+    const rx = (f.action === 5150 ? 210 : 114) * air;
+    ctx.save();
+    ctx.translate(f.x, g - 2);
+    ctx.scale(1, .16);
+    const grad = ctx.createRadialGradient(0, 0, rx * .15, 0, 0, rx);
+    grad.addColorStop(0, `rgba(14, 9, 5, ${(.58 * air).toFixed(2)})`);
+    grad.addColorStop(.55, `rgba(14, 9, 5, ${(.32 * air).toFixed(2)})`);
+    grad.addColorStop(1, 'rgba(14, 9, 5, 0)');
+    ctx.fillStyle = grad;
     ctx.beginPath();
-    ctx.ellipse(f.x,ground+8,116,17,0,0,Math.PI*2);
+    ctx.arc(0, 0, rx, 0, Math.PI * 2);
     ctx.fill();
+    ctx.restore();
   }
   fighters.forEach(drawFighter);
   for(const spark of sparks) {
@@ -783,7 +1256,7 @@ function draw(now) {
       ctx.stroke();
     }
   }
-  if (running && overlay.hidden && stageScreen.hidden && introScreen.hidden && modeScreen.hidden) {
+  if ((running || ko) && overlay.hidden && stageScreen.hidden && introScreen.hidden && modeScreen.hidden) {
     drawHud(fighters[0],false);
     drawHud(fighters[1],true);
     drawClock();
@@ -827,6 +1300,14 @@ addEventListener('keydown', event => {
   if (event.code === 'Escape' && !overlay.hidden && overlayStep === 'location') {
     event.preventDefault();
     backBtn.click();
+    return;
+  }
+  if (event.code === 'Escape' && mode === 'tournament' && (running || overlayStep === 'intermission' || overlayStep === 'continue' || overlayStep === 'victory')) {
+    event.preventDefault();
+    running = false;
+    clearStageScreen();
+    clearInputs();
+    endTournamentSession();
     return;
   }
   if (event.code === 'Escape' && mode === 'training' && running) {
@@ -875,30 +1356,39 @@ for(const button of document.querySelectorAll('[data-key]')) {
 let last=0;
 let remainder=0;
 function loop(now) {
-  remainder+=Math.min(now-(last||now),70);
-  last=now;
-  while(remainder>=1000/60) {
-    remainder-=1000/60;
-    if(!running || document.hidden) continue;
-    if (pending) {
-      if(pending.until<ticks) pending=null;
-      else {
-        const f=fighters[0];
-        const action=resolveAttack(f,pending.limb);
-        attack(f,action);
-        if(f.attack===action) pending=null;
-      }
+  try {
+    remainder+=Math.min(now-(last||now),70);
+    last=now;
+    while(remainder>=1000/60) {
+      remainder-=1000/60;
+      try {
+        if (document.hidden) continue;
+        tickTournamentOverlay();
+        if (ko) { updateKo(); continue; }
+        if(!running) continue;
+        if (pending) {
+          if(pending.until<ticks) pending=null;
+          else {
+            const f=fighters[0];
+            const action=resolveAttack(f,pending.limb);
+            attack(f,action);
+            if(f.attack===action) pending=null;
+          }
+        }
+        update();
+      } catch(e) { if(window.__errs)window.__errs.push(String(e.stack||e)); }
     }
-    update();
-  }
-  tickCountdown(now);
-  draw(now);
+    tickCountdown(now);
+    draw(now);
+  } catch(e) { if(window.__errs)window.__errs.push(String(e.stack||e)); }
   requestAnimationFrame(loop);
 }
 
 function clearStageScreen() {
   clearTimeout(stageTimer);
+  clearTimeout(stageCueTimer);
   stageTimer = 0;
+  stageCueTimer = 0;
   stageAdvance = null;
   countdownStep = -1;
   countdownEl.className = 'countdown';
@@ -921,36 +1411,36 @@ function countdownActive() {
   return countdownStep >= 0;
 }
 
+const COUNTDOWN_STEP_MS = 850;
 function tickCountdown(now) {
   if (!countdownActive()) return;
   const elapsed = now - countdownBase;
-  const raw = Math.min(3, Math.floor(elapsed / 920));
+  const raw = Math.floor(elapsed / COUNTDOWN_STEP_MS);
+  if (raw >= 3) {
+    beginMatch();
+    return;
+  }
   if (raw !== countdownStep) {
     countdownStep = raw;
-    if (raw < 3) {
-      countdownShow(String(3 - raw), raw === 2 ? 'count--one' : '');
-      audio.playCue(raw === 2 ? 440 : 620, 560, 0.14);
-    } else {
-      countdownShow('БОЙ!', 'count--fight');
-      audio.playCue(920, 1180, 0.16);
-      clearTimeout(stageTimer);
-      stageTimer = setTimeout(beginMatch, 420);
-    }
+    countdownShow(String(3 - raw), raw === 2 ? 'count--one' : '');
+    audio.playCue(raw === 2 ? 680 : 580, raw === 2 ? 880 : 740, 0.14);
   }
-  if (countdownStep === 3 && elapsed >= 3 * 920 + 420) beginMatch();
 }
 
 function showCountdown() {
   clearTimeout(stageTimer);
   stageTimer = 0;
-  stageAdvance = beginMatch;
+  stageAdvance = null;
+  towerView.hidden = true;
+  vsView.hidden = true;
   countdownBase = performance.now();
   countdownStep = 0;
-  const host = vsView.hidden ? towerView : vsView;
-  host.appendChild(countdownEl);
+  stageScreen.appendChild(countdownEl);
+  stageScreen.hidden = false;
   countdownEl.hidden = false;
   countdownShow('3', '');
-  audio.playCue(520, 700, 0.13);
+  audio.playCue(520, 680, 0.13);
+  syncMatchupText();
 }
 
 function beginMatch() {
@@ -959,6 +1449,8 @@ function beginMatch() {
   reset();
   overlay.hidden = true;
   running = true;
+  audio.playCue(860, 1120, 0.15);
+  syncMatchupText();
 }
 
 function showVsSplash() {
@@ -968,28 +1460,29 @@ function showVsSplash() {
   vsLeft.querySelector('.vs-name').textContent = leftSpec.name.toUpperCase();
   vsRight.querySelector('img').src = rightSpec.thumb;
   vsRight.querySelector('.vs-name').textContent = rightSpec.name.toUpperCase();
-  const isFinal = mode === 'tournament' && tournament.round === tournament.opponents.length - 1;
   vsSub.textContent = mode === 'tournament'
-    ? (isFinal ? 'Финал турнира' : `Раунд ${tournament.round + 1} / ${tournament.opponents.length}`)
+    ? `Этап ${tournament.stage} / ${tournament.opponents.length}`
     : mode === 'training' ? 'Тренировка · манекен не отвечает' : 'Свободный бой';
   vsView.hidden = false;
   stageScreen.hidden = false;
+  syncMatchupText();
   audio.playCue(520, 780, 0.14);
   stageAdvance = showCountdown;
-  stageTimer = setTimeout(showCountdown, 1150);
+  stageTimer = setTimeout(showCountdown, 1300);
 }
 
 function showTowerScreen() {
   clearStageScreen();
-  const hero = ROSTER[selected[0]];
+  const hero = ROSTER[tournament.hero || selected[0]];
   const opps = tournament.opponents;
-  const r = tournament.round;
+  const r = tournament.active ? tournament.stage - 1 : 0;
   towerStack.textContent = '';
   towerStack.classList.toggle('is-tall', opps.length > 2);
   opps.forEach((oppId, idx) => {
     const opp = ROSTER[oppId];
     const rung = document.createElement('div');
     rung.className = 'tower-rung' + (idx < r ? ' is-done' : idx === r ? ' is-next' : '');
+    rung.style.setProperty('--rung-delay', `${(opps.length - 1 - idx) * 140 + 80}ms`);
 
     const slot = document.createElement('div');
     slot.className = 'tower-slot';
@@ -999,6 +1492,18 @@ function showTowerScreen() {
       p1Img.src = hero.thumb;
       p1Img.alt = hero.name;
       slot.append(p1Img);
+    } else if (idx > r) {
+      const up = document.createElement('span');
+      up.className = 'tower-up';
+      up.setAttribute('aria-hidden', 'true');
+      up.textContent = '▲';
+      slot.append(up);
+    } else {
+      const done = document.createElement('span');
+      done.className = 'tower-done-mark';
+      done.setAttribute('aria-hidden', 'true');
+      done.textContent = '✓';
+      slot.append(done);
     }
 
     const oppBox = document.createElement('div');
@@ -1020,17 +1525,14 @@ function showTowerScreen() {
   });
   towerView.hidden = false;
   stageScreen.hidden = false;
-  audio.playCue(440, 660, 0.12);
+  syncMatchupText();
+  audio.playCue(390, 560, 0.12);
+  stageCueTimer = setTimeout(() => audio.playCue(540, 780, 0.13), 520);
   stageAdvance = showVsSplash;
-  stageTimer = setTimeout(showVsSplash, 1750);
+  stageTimer = setTimeout(showVsSplash, 3200);
 }
 
 stageScreen.addEventListener('click', () => stageAdvance?.());
-
-document.querySelector('[data-skip]').addEventListener('click', event => {
-  event.stopPropagation();
-  stageAdvance?.();
-});
 
 function syncSoundUi() {
   const on = !audio.isMuted();
@@ -1057,6 +1559,7 @@ for (const ev of ['pointerdown', 'keydown']) {
 
 backBtn.addEventListener('click', () => {
   clearInputs();
+  if (mode === 'tournament') { endTournamentSession(); return; }
   if (overlayStep === 'location') {
     overlayStep = 'fighter';
     syncModeUi();
@@ -1078,7 +1581,8 @@ introStart.addEventListener('click', () => {
 
 function pickMode(nextMode) {
   mode = nextMode;
-  tournament = { active:false, round:0, opponents:getOpponents(selected[0]) };
+  if (mode === 'tournament') resetTournamentSession();
+  else tournament.active = false;
   if ((mode === 'versus' || mode === 'training') && selected[0] === selected[1]) {
     selected[1] = getOpponents(selected[0])[0];
   }
@@ -1099,18 +1603,26 @@ start.addEventListener('click',()=>{
   unlockAudio();
   telegram?.expand();
   clearInputs();
+  if (overlayStep === 'intermission') { advanceTournamentStage(); return; }
+  if (overlayStep === 'continue') { restartCurrentStage(); return; }
+  if (overlayStep === 'victory') { endTournamentSession(); return; }
+  if (mode === 'tournament' && !tournament.active) {
+    beginTournament();
+    overlayStep = 'fighter';
+    reset();
+    overlay.hidden = true;
+    showTowerScreen();
+    return;
+  }
   if (overlayStep === 'fighter' && !(mode === 'tournament' && tournament.active)) {
     overlayStep = 'location';
     syncModeUi();
     syncMatchupText();
     return;
   }
-  if (mode === 'tournament' && !tournament.active) {
-    const opps = getOpponents(selected[0]);
-    tournament = { active:true, round:0, opponents:opps };
-    selected[1] = opps[0];
-    syncModeUi();
-    syncMatchupText();
+  if (mode === 'tournament' && tournament.active && tournament.locations) {
+    selectedLocation = tournament.locations[tournament.stage - 1] || selectedLocation;
+    audio.setLocation(selectedLocation);
   }
   overlayStep = 'fighter';
   reset();
@@ -1165,9 +1677,11 @@ function buildPicker() {
 
     card.append(tags, img, name);
     card.addEventListener('click', () => {
+      if (mode === 'tournament' && tournament.active) return;
       selected[0] = id;
       if (mode === 'tournament') {
-        tournament = { active:false, round:0, opponents:getOpponents(id) };
+        resetTournamentSession();
+        tournament.opponents = getOpponents(id);
       }
       syncModeUi();
       reset();
