@@ -334,7 +334,7 @@ function syncModeUi() {
         : fs;
     }
   } else if (!running) {
-    start.textContent = overlayStep === 'rematch' ? 'Реванш' : isLoc ? 'Начать бой' : 'Выбрать арену';
+    start.textContent = overlayStep === 'rematch' ? 'РЕВАНШ' : isLoc ? 'НАЧАТЬ БОЙ' : 'НАЧАТЬ';
   }
   for (const card of locGrid.querySelectorAll('.loc-card')) {
     card.setAttribute('aria-pressed', String(card.dataset.location === selectedLocation));
@@ -351,13 +351,13 @@ function syncModeUi() {
     if (isP1) {
       const t = document.createElement('span');
       t.className = 'mk-tag mk-tag-p1';
-      t.textContent = '1P';
+      t.textContent = 'ИГРОК';
       tags.append(t);
     }
     if (isCpu) {
       const tc = document.createElement('span');
       tc.className = 'mk-tag mk-tag-cpu';
-      tc.textContent = 'CPU';
+      tc.textContent = 'КОМПЬЮТЕР';
       tags.append(tc);
     }
   }
@@ -393,7 +393,7 @@ function syncMatchupText(preserveMessage = false) {
     : `${a.name} против ${b.genitive}`;
   if (!preserveMessage) {
     if (overlayStep === 'location') {
-      message.textContent = 'Выбери арену';
+      message.textContent = 'ВЫБЕРИ АРЕНУ';
     } else if (!running && !tournament.active) {
       message.textContent = mode === 'tournament'
         ? `Турнир: ${a.name} против всех`
@@ -491,7 +491,8 @@ function fighter(name, x, facing) {
   const spec = ROSTER[name];
   return {name, x, facing, hp:spec.maxHp, maxHp:spec.maxHp, y:0, vy:0, action:0, time:0,
     attack:0, connected:false, stun:0, knock:0, block:false, crouch:false, dash:null, rebound:0, series:0, lastHit:-200,
-    energy:0, mem:[], react:0, breathe:0, chain:[], chainIdx:0, _cd:Math.floor(Math.random()*7), _pa:0, _rep:0, _lastCode:0, wantLowBlock:0, cpu:false};
+    energy:0, mem:[], react:0, breathe:0, chain:[], chainIdx:0, _cd:Math.floor(Math.random()*7), _pa:0, _rep:0, _lastCode:0, wantLowBlock:0, cpu:false,
+    prevX:x, walkPhase:0, walkBlend:0, walkDir:1};
 }
 
 function reset() {
@@ -941,7 +942,7 @@ function exitArenaToMenu() {
   syncModeUi();
   syncMatchupText();
   message.textContent = mode === 'training' ? 'Тренировка окончена' : 'Бой завершён';
-  start.textContent = 'Выбрать арену';
+  start.textContent = 'НАЧАТЬ';
 }
 
 function finishMatch(a, b, draw, leftWon) {
@@ -1087,6 +1088,21 @@ function update() {
     b.x -= over * sign;
     for (const f of fighters) f.x = Math.max(minX, Math.min(maxX, f.x));
   }
+
+  for (const f of fighters) {
+    const stepDx = f.x - f.prevX;
+    f.prevX = f.x;
+    const moving = !f.y && !f.attack && !f.stun && (f.action === 20 || f.action === 21 || f.dash);
+    if (moving && Math.abs(stepDx) > 0.05) {
+      f.walkPhase += Math.max(0.14, Math.abs(stepDx) * 0.055);
+      f.walkBlend += (1 - f.walkBlend) * 0.28;
+      f.walkDir = (f.action === 21 || (f.dash && f.dash.back)) ? -1 : 1;
+    } else {
+      f.walkBlend *= 0.72;
+      if (f.walkBlend < 0.02) f.walkBlend = 0;
+    }
+  }
+
   const boxA=hitBox(a);
   const boxB=hitBox(b);
   const actionA=a.attack;
@@ -1144,12 +1160,13 @@ function update() {
   }
 }
 
-function drawSprite(key, x,y,scale=1,face=1,flip='') {
+function drawSprite(key, x,y,scale=1,face=1,flip='',rot=0,scaleX=1,scaleY=1) {
   const data=sprites[key];
   if (!data) return;
   ctx.save();
   ctx.translate(x,y);
-  ctx.scale(scale*face*(flip.includes('H')?-1:1),scale*(flip.includes('V')?-1:1));
+  if (rot) ctx.rotate(rot);
+  ctx.scale(scale*scaleX*face*(flip.includes('H')?-1:1), scale*scaleY*(flip.includes('V')?-1:1));
   ctx.drawImage(data.image,-data.x,-data.y);
   ctx.restore();
 }
@@ -1157,7 +1174,22 @@ function drawSprite(key, x,y,scale=1,face=1,flip='') {
 function drawFighter(f) {
   const frame=frameAt(framesFor(f.name,f.action),f.time,!f.attack && !f.stun);
   const shake = hitstop > 0 && f.stun ? Math.sin(hitstop * 2.4) * 5 * bodyScale : 0;
-  drawSprite(frame.key,f.x+shake+frame.x*f.facing*artScale,currentGround()+f.y+frame.y*artScale,artScale,f.facing,frame.flip);
+  let drawY = currentGround()+f.y+frame.y*artScale;
+  let rot = 0, scaleX = 1, scaleY = 1;
+  if (!reducedMotion.matches) {
+    if (f.walkBlend > 0.01 && !f.attack && !f.stun && !f.y) {
+      const wave = Math.abs(Math.sin(f.walkPhase));
+      const walkY = -wave * 4.2 * artScale * f.walkBlend;
+      rot = ((f.walkDir > 0 ? 0.03 : -0.022) + Math.cos(f.walkPhase) * 0.01) * f.facing * f.walkBlend;
+      scaleY = 1 + (wave - 0.5) * 0.022 * f.walkBlend;
+      scaleX = 1 / scaleY;
+      drawY += walkY;
+    } else if (f.action === 0 && !f.y && !f.attack && !f.stun) {
+      scaleY = 1 + Math.sin((ticks + f.facing * 20) * 0.08) * 0.008;
+      scaleX = 1 / scaleY;
+    }
+  }
+  drawSprite(frame.key,f.x+shake+frame.x*f.facing*artScale,drawY,artScale,f.facing,frame.flip,rot,scaleX,scaleY);
 }
 
 function roundRectPath(x, y, w, h, r) {
@@ -1445,7 +1477,8 @@ function draw(now) {
   const g = currentGround();
   for(const f of fighters) {
     const air = Math.max(.45, 1 + f.y / 320);
-    const rx = (f.action === 5150 ? 210 : 114) * bodyScale * air;
+    const walkAir = (!reducedMotion.matches && f.walkBlend) ? 1 - Math.abs(Math.sin(f.walkPhase || 0)) * 0.05 * f.walkBlend : 1;
+    const rx = (f.action === 5150 ? 210 : 114) * bodyScale * air * walkAir;
     ctx.save();
     ctx.translate(f.x, g - 2);
     ctx.scale(1, .16);

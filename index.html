@@ -6,11 +6,11 @@
 <meta name="theme-color" content="#131b17">
 <link rel="icon" href="data:,">
 <title>Напротив Кащенко</title>
-<link rel="stylesheet" href="./src/game.css?v=20261215e">
+<link rel="stylesheet" href="./src/game.css?v=20261215f">
 <script src="https://telegram.org/js/telegram-web-app.js" defer></script>
-<script src="./src/art.js?v=20261215e" defer></script>
-<script src="./src/audio.js?v=20261215e" defer></script>
-<script src="./src/game.js?v=20261215e" defer></script>
+<script src="./src/art.js?v=20261215f" defer></script>
+<script src="./src/audio.js?v=20261215f" defer></script>
+<script src="./src/game.js?v=20261215f" defer></script>
 </head>
 <body>
 <main>
@@ -20,8 +20,10 @@
     <span class="intro-scrim"></span>
   </div>
   <div class="intro-content">
-    <h1>Кащенко Файт</h1>
-    <button type="button" id="intro-start" disabled>Загрузка…</button>
+    <h1>КАЩЕНКО ФАЙТ</h1>
+    <div class="intro-divider" aria-hidden="true"></div>
+    <p class="intro-slogan">КТО ТЕРПИТ, ТОТ ВЫЖИВАЕТ</p>
+    <button type="button" id="intro-start" disabled>СТАРТ</button>
   </div>
 </div>
 <div id="mode-screen" class="intro-screen mode-screen" hidden>
@@ -30,11 +32,11 @@
     <span class="intro-scrim"></span>
   </div>
   <div class="intro-content mode-content">
-    <h2 class="mode-title">Выбери режим</h2>
+    <h2 class="mode-title">ВЫБЕРИ РЕЖИМ</h2>
     <div class="mode-choices" role="group" aria-label="Режим игры">
       <button type="button" class="mode-choice" data-mode-pick="versus" disabled>
         <strong>Быстрый бой</strong>
-        <span>Один матч против CPU</span>
+        <span>Один матч против компьютера</span>
       </button>
       <button type="button" class="mode-choice" data-mode-pick="tournament" disabled>
         <strong>Турнир</strong>
@@ -47,11 +49,11 @@
     </div>
   </div>
 </div>
-<header><h2 id="header-title" class="header-title" hidden></h2><div class="header-meta"><span id="matchup">Урбан · Озон</span><button type="button" id="exit-fight" class="sound-btn" hidden>В меню</button><button type="button" id="sound-toggle" class="sound-btn" aria-pressed="true"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path class="sound-wave" d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14"/><path class="sound-mute" d="M22 9l-6 6M16 9l6 6" hidden/></svg><span class="sound-label">Звук</span></button></div></header>
+<header><h2 id="header-title" class="header-title" hidden></h2><div class="header-meta"><span id="matchup">Урбан · Озон</span><button type="button" id="exit-fight" class="sound-btn" hidden>В МЕНЮ</button><button type="button" id="sound-toggle" class="sound-btn" aria-pressed="true"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path class="sound-wave" d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14"/><path class="sound-mute" d="M22 9l-6 6M16 9l6 6" hidden/></svg><span class="sound-label">Звук</span></button></div></header>
 <section class="arena" aria-label="Арена">
 <canvas width="1280" height="720"></canvas>
 <div id="overlay" hidden>
-<h2 id="message">Загрузка арены…</h2>
+<h2 id="message">АРЕНА ГОТОВА</h2>
 <div class="picker" aria-label="Выбор бойцов" hidden>
 <div class="pick-bar">
 <div class="mk-grid" role="group" aria-label="Бойцы"></div>
@@ -63,18 +65,18 @@
 </div>
 <div class="overlay-actions">
 <button type="button" id="back" class="back-btn"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg><span>Назад</span></button>
-<button type="button" id="start" disabled>Выбрать арену</button>
+<button type="button" id="start" disabled>НАЧАТЬ</button>
 </div>
 </div>
 <div id="stage-screen" class="stage-screen" hidden aria-live="polite">
 <div id="countdown" class="countdown" hidden aria-live="polite"></div>
 <div class="tower-view" hidden>
-<div class="stage-kicker">ПУТЬ К ЧЕМПИОНСТВУ</div>
+<div class="stage-kicker">ТУРНИРНАЯ ЛЕСТНИЦА</div>
 <div class="tower-stack"></div>
 </div>
 <div class="vs-view" hidden>
 <div class="vs-fighter vs-left"><img alt="" width="100" height="100"><span class="vs-name"></span></div>
-<div class="vs-center"><span class="vs-sub"></span><strong class="vs-badge">VS</strong></div>
+<div class="vs-center"><span class="vs-sub"></span><strong class="vs-badge">ПРОТИВ</strong></div>
 <div class="vs-fighter vs-right"><img alt="" width="100" height="100"><span class="vs-name"></span></div>
 </div>
 </div>
