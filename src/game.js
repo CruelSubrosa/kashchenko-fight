@@ -617,7 +617,7 @@ function inputCpu(f, enemy) {
   // --- 6. HP / energy tactics & spam adaptation (needed before guard decision)
   const botLow = f.hp < f.maxHp * 0.35;
   const youLow = enemy.hp < enemy.maxHp * 0.3;
-  const bias = {};
+  //const bias = {};
   if (botLow) { if (prof === CPU_PROFILES.turtle) { bias.block = 20; bias.back = 18; } else if (prof === CPU_PROFILES.zoner) { bias.back = 18; bias.jump = 8; } else { bias.step = 16; bias.super = 10; } }
   if (youLow) { bias.jab = 12; bias.mid = 14; bias.step = 10; }
   if (f.energy >= 60) bias.super = (bias.super || 0) + 22;
