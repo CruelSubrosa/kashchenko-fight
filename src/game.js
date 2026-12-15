@@ -52,20 +52,20 @@ const limbKeys = {KeyA:'lp', KeyS:'rp', KeyZ:'lk', KeyX:'rk'};
 const damage = {200:57, 220:117, 230:91, 250:53, 260:100, 270:90};
 const ROSTER = {
   flint: {
-    name:'Патлач', genitive:'Патлача', maxHp:1000, speed:6, blockSpeed:3.7, jump:-13.8,
+    name:'Патлач', genitive:'Патлача', maxHp:1000, speed:6, blockSpeed:3.7, jump:-14.8,
     thumb:'assets/characters/flint/flint-9000-2.png', rebound:false, cpu:'rushdown', cpuActions:[220,220,200,250,260],
     body:{ halfW:78, standH:405, crouchH:255, push:72 },
   },
   brick: {
-    name:'Озон', genitive:'Озона', maxHp:1000, speed:5.8, blockSpeed:3.5, jump:-13.2,
-    thumb:'assets/characters/brick/brick-9000-2.png', rebound:true, cpu:'turtle', cpuActions:[220,220,200,250],
+    name:'Озон', genitive:'Озона', maxHp:1000, speed:5.8, blockSpeed:3.5, jump:-14.2,
+    thumb:'assets/characters/brick/brick-9000-2.png', rebound:true, cpu:'turtle', cpuActions:[220,220,200,250,260],
     body:{ halfW:88, standH:412, crouchH:260, push:80 },
   },
   urban: {
-    name:'Урбан', genitive:'Урбана', maxHp:1100, speed:5.2, blockSpeed:3.3, jump:-12.6,
+    name:'Урбан', genitive:'Урбана', maxHp:1100, speed:5.2, blockSpeed:3.3, jump:-13.5,
     thumb:'assets/characters/urban/urban-9000-2.png', rebound:true, cpu:'trickster', cpuActions:[200,220,230,250,260],
     damage:{200:60, 230:105},
-    body:{ halfW:102, standH:405, crouchH:235, push:92 },
+    body:{ halfW:134, standH:405, crouchH:256, push:110 },
   },
 };
 const CPU_PROFILES = {
@@ -193,22 +193,26 @@ function updateCamera(instant = false) {
   const loc = LOCATIONS[selectedLocation];
   const w = loc.world;
 
-  const maxZoom = selectedLocation === 'park' ? 1.26 : 1.24;
-  const zoomT = Math.max(0, Math.min(1, (680 - dist) / (680 - 280)));
-  const targetZoom = 1.0 + zoomT * (maxZoom - 1.0);
-
-  cam.zoom += (targetZoom - cam.zoom) * (instant ? 1 : 0.12);
+  const maxZoom = selectedLocation === 'park' ? 1.20 : 1.18;
+  const zoomT = Math.max(0, Math.min(1, (520 - dist) / (520 - 220)));
+  const rawZoom = 1.0 + zoomT * (maxZoom - 1.0);
+  const minJumpY = Math.min(a.y, b.y);
+  const jumpRelief = Math.min(0.08, Math.max(0, -minJumpY / 160) * 0.08);
+  const targetZoom = Math.max(1.0, rawZoom - jumpRelief);
+  cam.zoom += (targetZoom - cam.zoom) * (instant ? 1 : 0.09);
 
   const viewW = 1280 / cam.zoom;
   const viewH = 720 / cam.zoom;
 
+  const g = currentGround();
+  const zFrac = Math.max(0, Math.min(1, (cam.zoom - 1.0) / 0.18));
+  const desiredScreenGround = g + zFrac * (selectedLocation === 'ozon' ? 28 : 56);
+  const baseY = g - desiredScreenGround / cam.zoom;
   const targetX = Math.max(w.minX, Math.min(w.maxX - viewW, midX - viewW / 2));
-  const minJumpY = Math.min(a.y, b.y);
-  const baseY = 720 - viewH;
-  const targetY = Math.max(w.minY, Math.min(w.maxY - viewH, baseY + minJumpY * 0.25));
+  const targetY = Math.max(w.minY, Math.min(w.maxY - viewH, baseY + minJumpY * 0.22));
 
-  cam.x += (targetX - cam.x) * (instant ? 1 : 0.16);
-  cam.y += (targetY - cam.y) * (instant ? 1 : 0.16);
+  cam.x += (targetX - cam.x) * (instant ? 1 : 0.17);
+  cam.y += (targetY - cam.y) * (instant ? 1 : 0.17);
 
   cam.x = Math.max(w.minX, Math.min(w.maxX - viewW, cam.x));
   cam.y = Math.max(w.minY, Math.min(w.maxY - viewH, cam.y));
@@ -1565,6 +1569,7 @@ function clearStageScreen() {
   stageCueTimer = 0;
   stageAdvance = null;
   countdownStep = -1;
+  countdownBase = 0;
   countdownEl.className = 'countdown';
   countdownEl.textContent = '';
   countdownEl.hidden = true;
@@ -1588,7 +1593,8 @@ function countdownActive() {
 const COUNTDOWN_STEP_MS = 850;
 function tickCountdown(now) {
   if (!countdownActive()) return;
-  const elapsed = now - countdownBase;
+  if (!countdownBase) countdownBase = now;
+  const elapsed = Math.max(0, now - countdownBase);
   const raw = Math.floor(elapsed / COUNTDOWN_STEP_MS);
   if (raw >= 3) {
     beginMatch();
@@ -1607,7 +1613,7 @@ function showCountdown() {
   stageAdvance = null;
   towerView.hidden = true;
   vsView.hidden = true;
-  countdownBase = performance.now();
+  countdownBase = 0;
   countdownStep = 0;
   stageScreen.appendChild(countdownEl);
   stageScreen.hidden = false;
