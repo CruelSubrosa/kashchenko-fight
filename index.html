@@ -6,27 +6,27 @@
 <meta name="theme-color" content="#131b17">
 <link rel="icon" href="data:,">
 <title>Напротив Кащенко</title>
-<link rel="stylesheet" href="./src/game.css?v=20261215a">
+<link rel="stylesheet" href="./src/game.css?v=20261215e">
 <script src="https://telegram.org/js/telegram-web-app.js" defer></script>
-<script src="./src/art.js?v=20261215a" defer></script>
-<script src="./src/audio.js?v=20261215a" defer></script>
-<script src="./src/game.js?v=20261215a" defer></script>
+<script src="./src/art.js?v=20261215e" defer></script>
+<script src="./src/audio.js?v=20261215e" defer></script>
+<script src="./src/game.js?v=20261215e" defer></script>
 </head>
 <body>
 <main>
 <div id="intro-screen" class="intro-screen">
   <div class="intro-bg">
-    <img src="assets/locations/park/park-0-0.jpg" alt="">
+    <img src="assets/locations/park/park-0-0.jpg" alt="" width="1774" height="887">
     <span class="intro-scrim"></span>
   </div>
   <div class="intro-content">
     <h1>Кащенко Файт</h1>
-    <button type="button" id="intro-start" disabled>СТАРТ</button>
+    <button type="button" id="intro-start" disabled>Загрузка…</button>
   </div>
 </div>
 <div id="mode-screen" class="intro-screen mode-screen" hidden>
   <div class="intro-bg">
-    <img src="assets/locations/park/park-0-0.jpg" alt="">
+    <img src="assets/locations/park/park-0-0.jpg" alt="" width="1774" height="887">
     <span class="intro-scrim"></span>
   </div>
   <div class="intro-content mode-content">
@@ -47,8 +47,8 @@
     </div>
   </div>
 </div>
-<header><h2 id="header-title" class="header-title" hidden></h2><div class="header-meta"><span id="matchup">Урбан · Озон</span><button type="button" id="sound-toggle" class="sound-btn" aria-pressed="true"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path class="sound-wave" d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14"/><path class="sound-mute" d="M22 9l-6 6M16 9l6 6" hidden/></svg><span class="sound-label">Звук</span></button></div></header>
-<section class="arena" aria-label="Лесная поляна">
+<header><h2 id="header-title" class="header-title" hidden></h2><div class="header-meta"><span id="matchup">Урбан · Озон</span><button type="button" id="exit-fight" class="sound-btn" hidden>В меню</button><button type="button" id="sound-toggle" class="sound-btn" aria-pressed="true"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path class="sound-wave" d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14"/><path class="sound-mute" d="M22 9l-6 6M16 9l6 6" hidden/></svg><span class="sound-label">Звук</span></button></div></header>
+<section class="arena" aria-label="Арена">
 <canvas width="1280" height="720"></canvas>
 <div id="overlay" hidden>
 <h2 id="message">Загрузка арены…</h2>
@@ -73,9 +73,9 @@
 <div class="tower-stack"></div>
 </div>
 <div class="vs-view" hidden>
-<div class="vs-fighter vs-left"><img alt=""><span class="vs-name"></span></div>
+<div class="vs-fighter vs-left"><img alt="" width="100" height="100"><span class="vs-name"></span></div>
 <div class="vs-center"><span class="vs-sub"></span><strong class="vs-badge">VS</strong></div>
-<div class="vs-fighter vs-right"><img alt=""><span class="vs-name"></span></div>
+<div class="vs-fighter vs-right"><img alt="" width="100" height="100"><span class="vs-name"></span></div>
 </div>
 </div>
 </section>
@@ -102,6 +102,7 @@
 <li><span class="help-keys"><kbd aria-label="Вверх"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></kbd></span><span>прыжок</span></li>
 <li><span class="help-keys"><kbd aria-label="Вниз"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12l7 7 7-7"/></svg></kbd></span><span>присед</span></li>
 <li><span class="help-keys"><kbd>Пробел</kbd></span><span>блок</span></li>
+<li><span class="help-keys"><kbd>←←</kbd><kbd>→→</kbd></span><span>отскок / рывок</span></li>
 </ul>
 </div>
 <div class="help-col">
@@ -111,7 +112,7 @@
 <li><span class="help-keys"><kbd>S</kbd></span><span>правая рука</span></li>
 <li><span class="help-keys"><kbd>Z</kbd></span><span>левая нога</span></li>
 <li><span class="help-keys"><kbd>X</kbd></span><span>правая нога</span></li>
-<li><span class="help-keys"><kbd aria-label="Вправо"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg></kbd>+<kbd>A</kbd></span><span>рывок к сопернику</span></li>
+<li><span class="help-keys"><kbd>вперёд</kbd>+<kbd>A</kbd></span><span>рывок к сопернику</span></li>
 </ul>
 </div>
 </div>

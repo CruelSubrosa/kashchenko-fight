@@ -4,6 +4,7 @@ window.fightAudio = (() => {
   const MUTE_KEY = 'kashchenko_muted_v1';
   let ctx = null;
   let master = null;
+  let ambientGain = null;
   let parkGain = null;
   let penoGain = null;
   let ozonGain = null;
@@ -12,6 +13,10 @@ window.fightAudio = (() => {
   let whiteBuf = null;
   let locationId = 'park';
   let muted = false;
+  let ambientActive = false;
+  let crowdTimer = 0;
+  let trafficTimer = 0;
+  let fxGain = null;
   let birdTimer = 0;
   let waveTimer = 0;
 
@@ -69,37 +74,42 @@ window.fightAudio = (() => {
   function buildParkBus() {
     parkGain = ctx.createGain();
     parkGain.gain.value = 0;
-    parkGain.connect(master);
+    parkGain.connect(ambientGain);
 
-    // Warm wind through trees
+    // Warm wind through trees (softer)
     const windFilter = ctx.createBiquadFilter();
     windFilter.type = 'bandpass';
     windFilter.Q.value = 1.1;
-    addLfo(0.09, 160, windFilter.frequency, 360);
+    addLfo(0.09, 140, windFilter.frequency, 360);
     const windVol = ctx.createGain();
-    addLfo(0.13, 0.055, windVol.gain, 0.11);
+    addLfo(0.13, 0.018, windVol.gain, 0.044);
     makeLoop(pinkBuf, 0.3).connect(windFilter).connect(windVol).connect(parkGain);
 
     // Rustling leaves
     const leafFilter = ctx.createBiquadFilter();
     leafFilter.type = 'bandpass';
     leafFilter.Q.value = 2.0;
-    addLfo(0.17, 650, leafFilter.frequency, 2450);
+    addLfo(0.17, 550, leafFilter.frequency, 2350);
     const leafVol = ctx.createGain();
-    addLfo(0.21, 0.022, leafVol.gain, 0.032);
+    addLfo(0.21, 0.014, leafVol.gain, 0.028);
     makeLoop(pinkBuf, 1.7).connect(leafFilter).connect(leafVol).connect(parkGain);
 
-    // Subtle distant crowd murmur
+    // Lively crowd murmur with 3 bands
     crowdBoost = ctx.createGain();
-    crowdBoost.gain.value = 0.045;
+    crowdBoost.gain.value = 0.095;
     crowdBoost.connect(parkGain);
-    for (const [freq, q] of [[460, 3.2], [1080, 3.8]]) {
+    const crowdBands = [
+      [380, 3.0, 0.43],
+      [760, 3.4, 0.67],
+      [1220, 3.2, 0.91],
+    ];
+    for (const [freq, q, lfoFreq] of crowdBands) {
       const f = ctx.createBiquadFilter();
       f.type = 'bandpass';
       f.frequency.value = freq;
       f.Q.value = q;
       const flutter = ctx.createGain();
-      addLfo(0.37 + freq * 0.0002, 0.25, flutter.gain, 0.85);
+      addLfo(lfoFreq, 0.22, flutter.gain, 0.8);
       makeLoop(pinkBuf, freq * 0.003).connect(f).connect(flutter).connect(crowdBoost);
     }
   }
@@ -107,52 +117,81 @@ window.fightAudio = (() => {
   function buildPenoBus() {
     penoGain = ctx.createGain();
     penoGain.gain.value = 0;
-    penoGain.connect(master);
+    penoGain.connect(ambientGain);
 
     // Soft forest & grass breeze
     const breeze = ctx.createBiquadFilter();
     breeze.type = 'bandpass';
-    breeze.Q.value = 1.3;
-    addLfo(0.14, 340, breeze.frequency, 1280);
+    breeze.Q.value = 1.2;
+    addLfo(0.13, 300, breeze.frequency, 1150);
     const breezeVol = ctx.createGain();
-    addLfo(0.11, 0.018, breezeVol.gain, 0.038);
+    addLfo(0.11, 0.02, breezeVol.gain, 0.056);
     makeLoop(pinkBuf, 0.8).connect(breeze).connect(breezeVol).connect(penoGain);
 
-    // Continuous gentle lake wash
-    const shore = ctx.createBiquadFilter();
-    shore.type = 'lowpass';
-    addLfo(0.24, 150, shore.frequency, 360);
-    const shoreVol = ctx.createGain();
-    addLfo(0.28, 0.028, shoreVol.gain, 0.052);
-    makeLoop(pinkBuf, 2.5).connect(shore).connect(shoreVol).connect(penoGain);
+    // Leaf & shore grass rustle
+    const leafBand = ctx.createBiquadFilter();
+    leafBand.type = 'bandpass';
+    leafBand.Q.value = 1.5;
+    addLfo(0.18, 480, leafBand.frequency, 2300);
+    const leafVol = ctx.createGain();
+    addLfo(0.22, 0.022, leafVol.gain, 0.056);
+    makeLoop(pinkBuf, 1.2).connect(leafBand).connect(leafVol).connect(penoGain);
+
+    // Water ripple at shore
+    const ripple = ctx.createBiquadFilter();
+    ripple.type = 'bandpass';
+    ripple.Q.value = 2.0;
+    addLfo(0.29, 240, ripple.frequency, 880);
+    const rippleVol = ctx.createGain();
+    addLfo(0.31, 0.022, rippleVol.gain, 0.064);
+    makeLoop(pinkBuf, 2.0).connect(ripple).connect(rippleVol).connect(penoGain);
   }
 
   function buildOzonBus() {
     ozonGain = ctx.createGain();
     ozonGain.gain.value = 0;
-    ozonGain.connect(master);
+    ozonGain.connect(ambientGain);
 
-    // Warm indoor room tone & soft TV static pulse
+    // Warm indoor room tone (no wind)
     const room = ctx.createBiquadFilter();
     room.type = 'lowpass';
-    room.frequency.value = 260;
+    room.frequency.value = 165;
     const roomVol = ctx.createGain();
-    roomVol.gain.value = 0.042;
+    roomVol.gain.value = 0.022;
     makeLoop(pinkBuf, 0.5).connect(room).connect(roomVol).connect(ozonGain);
 
+    // Soft distant city traffic bed behind glass
+    const road = ctx.createBiquadFilter();
+    road.type = 'bandpass';
+    road.frequency.value = 210;
+    road.Q.value = 0.9;
+    const roadVol = ctx.createGain();
+    addLfo(0.11, 0.006, roadVol.gain, 0.018);
+    makeLoop(pinkBuf, 2.4).connect(road).connect(roadVol).connect(ozonGain);
+
+    // Quiet TV hiss
     const tvFilter = ctx.createBiquadFilter();
     tvFilter.type = 'bandpass';
-    tvFilter.frequency.value = 1800;
-    tvFilter.Q.value = 2.6;
+    tvFilter.frequency.value = 1550;
+    tvFilter.Q.value = 2.2;
     const tvVol = ctx.createGain();
-    addLfo(0.18, 0.008, tvVol.gain, 0.011);
+    addLfo(0.18, 0.006, tvVol.gain, 0.014);
     makeLoop(whiteBuf, 0.1).connect(tvFilter).connect(tvVol).connect(ozonGain);
+
+    // Very quiet TV line whistle
+    const tvLine = ctx.createOscillator();
+    const tvLineVol = ctx.createGain();
+    tvLine.type = 'sine';
+    tvLine.frequency.value = 6400;
+    tvLineVol.gain.value = 0.0005;
+    tvLine.connect(tvLineVol).connect(ozonGain);
+    tvLine.start();
 
     const hum = ctx.createOscillator();
     const humVol = ctx.createGain();
     hum.type = 'sine';
     hum.frequency.value = 100;
-    addLfo(0.18, 0.004, humVol.gain, 0.008);
+    addLfo(0.18, 0.003, humVol.gain, 0.009);
     hum.connect(humVol).connect(ozonGain);
     hum.start();
   }
@@ -161,43 +200,161 @@ window.fightAudio = (() => {
     return ctx && ctx.state === 'running' && !muted && !document.hidden;
   }
 
+  function triggerClap(t, bus, vol = 0.022) {
+    const src = ctx.createBufferSource();
+    src.buffer = whiteBuf;
+    const f = ctx.createBiquadFilter();
+    f.type = 'bandpass';
+    f.frequency.value = 1150 + Math.random() * 600;
+    f.Q.value = 1.3;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0005, t);
+    g.gain.linearRampToValueAtTime(vol, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0005, t + 0.048);
+    const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+    if (pan) {
+      pan.pan.value = (Math.random() * 1.4) - 0.7;
+      src.connect(f).connect(g).connect(pan).connect(bus);
+    } else {
+      src.connect(f).connect(g).connect(bus);
+    }
+    src.start(t, Math.random() * 0.3, 0.055);
+  }
+
+  function spawnFormantVoice(now, bus, dur, fStart, fEnd, v1Start, v1End, v2Start, v2End, vol, type = 'sawtooth') {
+    const osc = ctx.createOscillator();
+    osc.type = type;
+    osc.frequency.setValueAtTime(fStart, now);
+    osc.frequency.exponentialRampToValueAtTime(fEnd, now + dur);
+
+    const f1 = ctx.createBiquadFilter();
+    f1.type = 'bandpass';
+    f1.Q.value = 3.2;
+    f1.frequency.setValueAtTime(v1Start, now);
+    f1.frequency.exponentialRampToValueAtTime(v1End, now + dur);
+
+    const f2 = ctx.createBiquadFilter();
+    f2.type = 'bandpass';
+    f2.Q.value = 3.8;
+    f2.frequency.setValueAtTime(v2Start, now);
+    f2.frequency.exponentialRampToValueAtTime(v2End, now + dur);
+
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0005, now);
+    g.gain.linearRampToValueAtTime(vol, now + Math.min(0.11, dur * 0.28));
+    g.gain.exponentialRampToValueAtTime(0.0005, now + dur);
+
+    const warm = ctx.createBiquadFilter();
+    warm.type = 'lowpass';
+    warm.frequency.value = fEnd < fStart ? 1350 : 2000;
+
+    const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+    if (pan) {
+      pan.pan.value = (Math.random() * 1.4) - 0.7;
+      g.connect(warm).connect(pan).connect(bus);
+    } else {
+      g.connect(warm).connect(bus);
+    }
+    osc.connect(f1).connect(g);
+    osc.connect(f2).connect(g);
+    osc.start(now);
+    osc.stop(now + dur + 0.02);
+  }
+
+  function scheduleParkCrowd() {
+    clearTimeout(crowdTimer);
+    if (!ctx) return;
+    crowdTimer = setTimeout(() => {
+      if (isActiveAudio() && ambientActive && locationId === 'park') {
+        const now = ctx.currentTime + 0.02;
+        if (Math.random() < 0.55) {
+          const n = 2 + Math.floor(Math.random() * 2);
+          for (let i = 0; i < n; i++) {
+            const pitch = 175 + Math.random() * 85;
+            spawnFormantVoice(now + i * 0.06, parkGain, 0.35 + Math.random() * 0.25,
+              pitch, pitch * (0.95 + Math.random() * 0.2),
+              480, 720, 1050, 1380, 0.048, i % 2 ? 'triangle' : 'sawtooth');
+          }
+        } else {
+          const claps = 2 + Math.floor(Math.random() * 3);
+          for (let i = 0; i < claps; i++) triggerClap(now + i * 0.13 + Math.random() * 0.05, parkGain, 0.032);
+        }
+      }
+      scheduleParkCrowd();
+    }, 1400 + Math.random() * 1800);
+  }
+
+  function scheduleOzonTraffic() {
+    clearTimeout(trafficTimer);
+    if (!ctx) return;
+    trafficTimer = setTimeout(() => {
+      if (isActiveAudio() && ambientActive && locationId === 'ozon') {
+        const now = ctx.currentTime + 0.02;
+        const dur = 2.6 + Math.random() * 1.2;
+        const src = ctx.createBufferSource();
+        src.buffer = pinkBuf;
+        const f = ctx.createBiquadFilter();
+        f.type = 'bandpass';
+        f.Q.value = 1.1;
+        f.frequency.setValueAtTime(115, now);
+        f.frequency.exponentialRampToValueAtTime(240, now + dur * 0.45);
+        f.frequency.exponentialRampToValueAtTime(95, now + dur);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0005, now);
+        g.gain.linearRampToValueAtTime(0.032, now + dur * 0.45);
+        g.gain.exponentialRampToValueAtTime(0.0005, now + dur);
+        const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+        if (pan) {
+          const dir = Math.random() < 0.5 ? 1 : -1;
+          pan.pan.setValueAtTime(-0.75 * dir, now);
+          pan.pan.linearRampToValueAtTime(0.75 * dir, now + dur);
+          src.connect(f).connect(g).connect(pan).connect(ozonGain);
+        } else {
+          src.connect(f).connect(g).connect(ozonGain);
+        }
+        src.start(now, Math.random() * 1.5, dur + 0.05);
+      }
+      scheduleOzonTraffic();
+    }, 3000 + Math.random() * 3400);
+  }
+
   function scheduleWaveLap() {
     clearTimeout(waveTimer);
     if (!ctx) return;
     waveTimer = setTimeout(() => {
-      if (isActiveAudio() && locationId === 'peno') {
+      if (isActiveAudio() && ambientActive && locationId === 'peno') {
         const now = ctx.currentTime;
         const src = ctx.createBufferSource();
         src.buffer = pinkBuf;
         const f = ctx.createBiquadFilter();
         f.type = 'bandpass';
-        f.Q.value = 1.6;
-        f.frequency.setValueAtTime(280, now);
-        f.frequency.exponentialRampToValueAtTime(760, now + 0.16);
-        f.frequency.exponentialRampToValueAtTime(240, now + 0.58);
+        f.Q.value = 1.5;
+        f.frequency.setValueAtTime(260, now);
+        f.frequency.exponentialRampToValueAtTime(680, now + 0.2);
+        f.frequency.exponentialRampToValueAtTime(220, now + 0.68);
         const g = ctx.createGain();
-        g.gain.setValueAtTime(0.001, now);
-        g.gain.linearRampToValueAtTime(0.075, now + 0.14);
-        g.gain.exponentialRampToValueAtTime(0.001, now + 0.62);
+        g.gain.setValueAtTime(0.0005, now);
+        g.gain.linearRampToValueAtTime(0.072, now + 0.2);
+        g.gain.exponentialRampToValueAtTime(0.0005, now + 0.72);
         src.connect(f).connect(g).connect(penoGain);
-        src.start(now, Math.random() * 2.5, 0.65);
+        src.start(now, Math.random() * 2.5, 0.75);
 
         if (Math.random() < 0.45) {
           const drop = ctx.createOscillator();
           const dg = ctx.createGain();
-          const base = 900 + Math.random() * 550;
-          drop.frequency.setValueAtTime(base, now + 0.12);
-          drop.frequency.exponentialRampToValueAtTime(base * 1.45, now + 0.18);
-          dg.gain.setValueAtTime(0.001, now + 0.12);
-          dg.gain.linearRampToValueAtTime(0.015, now + 0.13);
-          dg.gain.exponentialRampToValueAtTime(0.0005, now + 0.19);
+          const base = 820 + Math.random() * 780;
+          drop.frequency.setValueAtTime(base, now + 0.14);
+          drop.frequency.exponentialRampToValueAtTime(base * 1.4, now + 0.2);
+          dg.gain.setValueAtTime(0.0005, now + 0.14);
+          dg.gain.linearRampToValueAtTime(0.011, now + 0.155);
+          dg.gain.exponentialRampToValueAtTime(0.0005, now + 0.22);
           drop.connect(dg).connect(penoGain);
-          drop.start(now + 0.12);
-          drop.stop(now + 0.2);
+          drop.start(now + 0.14);
+          drop.stop(now + 0.23);
         }
       }
       scheduleWaveLap();
-    }, 1700 + Math.random() * 1900);
+    }, 950 + Math.random() * 1200);
   }
 
   function triggerBird(now) {
@@ -215,13 +372,13 @@ window.fightAudio = (() => {
       const g = ctx.createGain();
       osc.type = kind === 2 ? 'triangle' : 'sine';
       const dur = kind === 1 ? 0.065 : 0.095;
-      const startF = kind === 2 ? 1950 + i * 240 : 2500 + Math.random() * 1200;
-      const endF = kind === 0 ? startF * 1.28 : kind === 1 ? startF * 0.78 : startF * 1.14;
+      const startF = kind === 2 ? 1850 + i * 240 : 2400 + Math.random() * 600;
+      const endF = kind === 0 ? startF * 1.24 : kind === 1 ? startF * 0.8 : startF * 1.12;
       osc.frequency.setValueAtTime(startF, t);
       osc.frequency.exponentialRampToValueAtTime(endF, t + dur);
-      g.gain.setValueAtTime(0.0008, t);
-      g.gain.linearRampToValueAtTime(0.028, t + dur * 0.25);
-      g.gain.exponentialRampToValueAtTime(0.0006, t + dur);
+      g.gain.setValueAtTime(0.0005, t);
+      g.gain.linearRampToValueAtTime(0.013, t + dur * 0.28);
+      g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
       osc.connect(g).connect(dest);
       osc.start(t);
       osc.stop(t + dur + 0.01);
@@ -233,11 +390,11 @@ window.fightAudio = (() => {
     clearTimeout(birdTimer);
     if (!ctx) return;
     birdTimer = setTimeout(() => {
-      if (isActiveAudio() && locationId === 'peno') {
+      if (isActiveAudio() && ambientActive && locationId === 'peno') {
         triggerBird(ctx.currentTime + 0.02);
       }
       scheduleBird();
-    }, 1500 + Math.random() * 2800);
+    }, 1800 + Math.random() * 2800);
   }
 
   function syncMix() {
@@ -245,13 +402,13 @@ window.fightAudio = (() => {
     const now = ctx.currentTime;
     const active = !muted && !document.hidden;
     master.gain.cancelScheduledValues(now);
-    master.gain.setTargetAtTime(active ? 1 : 0, now, 0.08);
+    master.gain.setTargetAtTime(active ? 0.88 : 0, now, 0.08);
     parkGain.gain.cancelScheduledValues(now);
     penoGain.gain.cancelScheduledValues(now);
     ozonGain.gain.cancelScheduledValues(now);
-    parkGain.gain.setTargetAtTime(locationId === 'park' ? 0.85 : 0, now, 0.22);
-    penoGain.gain.setTargetAtTime(locationId === 'peno' ? 0.95 : 0, now, 0.22);
-    ozonGain.gain.setTargetAtTime(locationId === 'ozon' ? 0.9 : 0, now, 0.22);
+    parkGain.gain.setTargetAtTime(ambientActive && locationId === 'park' ? 0.85 : 0, now, 0.22);
+    penoGain.gain.setTargetAtTime(ambientActive && locationId === 'peno' ? 0.90 : 0, now, 0.22);
+    ozonGain.gain.setTargetAtTime(ambientActive && locationId === 'ozon' ? 0.92 : 0, now, 0.22);
   }
 
   function unlock() {
@@ -260,14 +417,27 @@ window.fightAudio = (() => {
     if (!ctx) {
       ctx = new AudioCtx();
       const comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -18;
+      comp.knee.value = 8;
+      comp.ratio.value = 5;
+      comp.attack.value = 0.004;
+      comp.release.value = 0.14;
       comp.connect(ctx.destination);
       master = ctx.createGain();
       master.gain.value = 0;
       master.connect(comp);
+      ambientGain = ctx.createGain();
+      ambientGain.gain.value = 1;
+      ambientGain.connect(master);
+      fxGain = ctx.createGain();
+      fxGain.gain.value = 0.88;
+      fxGain.connect(master);
       createNoiseBuffers(ctx);
       buildParkBus();
       buildPenoBus();
       buildOzonBus();
+      scheduleParkCrowd();
+      scheduleOzonTraffic();
       scheduleWaveLap();
       scheduleBird();
     }
@@ -299,14 +469,15 @@ window.fightAudio = (() => {
       src.buffer = whiteBuf;
       const f = ctx.createBiquadFilter();
       f.type = 'bandpass';
-      f.Q.value = 1.8;
-      f.frequency.setValueAtTime(heavy ? 520 : 780, now);
-      f.frequency.exponentialRampToValueAtTime(heavy ? 180 : 280, now + 0.09);
+      f.Q.value = 1.6;
+      f.frequency.setValueAtTime(heavy ? 540 : 760, now);
+      f.frequency.exponentialRampToValueAtTime(heavy ? 190 : 280, now + 0.1);
       const g = ctx.createGain();
-      g.gain.setValueAtTime(0.045, now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
-      src.connect(f).connect(g).connect(master);
-      src.start(now, Math.random() * 0.5, 0.1);
+      g.gain.setValueAtTime(0.0005, now);
+      g.gain.linearRampToValueAtTime(0.14, now + 0.014);
+      g.gain.exponentialRampToValueAtTime(0.0005, now + 0.1);
+      src.connect(f).connect(g).connect(fxGain);
+      src.start(now, Math.random() * 0.5, 0.11);
     },
     playHit(heavy = false, blocked = false) {
       if (!isActiveAudio()) return;
@@ -315,10 +486,11 @@ window.fightAudio = (() => {
       const og = ctx.createGain();
       osc.type = blocked ? 'triangle' : 'sine';
       osc.frequency.setValueAtTime(blocked ? 240 : heavy ? 135 : 165, now);
-      osc.frequency.exponentialRampToValueAtTime(blocked ? 95 : 42, now + (heavy ? 0.16 : 0.12));
-      og.gain.setValueAtTime(blocked ? 0.11 : heavy ? 0.22 : 0.16, now);
-      og.gain.exponentialRampToValueAtTime(0.001, now + (heavy ? 0.17 : 0.13));
-      osc.connect(og).connect(master);
+      osc.frequency.exponentialRampToValueAtTime(blocked ? 95 : 44, now + (heavy ? 0.16 : 0.12));
+      og.gain.setValueAtTime(0.0005, now);
+      og.gain.linearRampToValueAtTime(blocked ? 0.058 : heavy ? 0.088 : 0.072, now + 0.006);
+      og.gain.exponentialRampToValueAtTime(0.0005, now + (heavy ? 0.17 : 0.13));
+      osc.connect(og).connect(fxGain);
       osc.start(now);
       osc.stop(now + 0.18);
 
@@ -329,29 +501,32 @@ window.fightAudio = (() => {
       f.frequency.value = blocked ? 520 : heavy ? 950 : 1350;
       f.Q.value = 1.4;
       const ng = ctx.createGain();
-      ng.gain.setValueAtTime(blocked ? 0.06 : heavy ? 0.16 : 0.12, now);
-      ng.gain.exponentialRampToValueAtTime(0.001, now + (blocked ? 0.05 : 0.08));
-      src.connect(f).connect(ng).connect(master);
-      src.start(now, Math.random() * 0.4, 0.09);
+      ng.gain.setValueAtTime(0.0005, now);
+      ng.gain.linearRampToValueAtTime(blocked ? 0.036 : heavy ? 0.058 : 0.045, now + 0.005);
+      ng.gain.exponentialRampToValueAtTime(0.0005, now + (blocked ? 0.055 : 0.085));
+      src.connect(f).connect(ng).connect(fxGain);
+      src.start(now, Math.random() * 0.4, 0.095);
     },
     playChase() {
       if (!isActiveAudio()) return;
       const now = ctx.currentTime;
       if (crowdBoost && locationId === 'park') {
         crowdBoost.gain.cancelScheduledValues(now);
-        crowdBoost.gain.setValueAtTime(0.045, now);
-        crowdBoost.gain.linearRampToValueAtTime(0.11, now + 0.2);
-        crowdBoost.gain.exponentialRampToValueAtTime(0.045, now + 1.3);
+        crowdBoost.gain.setValueAtTime(0.095, now);
+        crowdBoost.gain.linearRampToValueAtTime(0.165, now + 0.2);
+        crowdBoost.gain.exponentialRampToValueAtTime(0.095, now + 1.3);
       }
       const osc = ctx.createOscillator();
       const g = ctx.createGain();
-      osc.frequency.setValueAtTime(920, now);
-      osc.frequency.exponentialRampToValueAtTime(580, now + 0.27);
-      g.gain.setValueAtTime(0.08, now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.27);
-      osc.connect(g).connect(master);
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(780, now);
+      osc.frequency.exponentialRampToValueAtTime(510, now + 0.28);
+      g.gain.setValueAtTime(0.0005, now);
+      g.gain.linearRampToValueAtTime(0.050, now + 0.022);
+      g.gain.exponentialRampToValueAtTime(0.0005, now + 0.28);
+      osc.connect(g).connect(fxGain);
       osc.start(now);
-      osc.stop(now + 0.28);
+      osc.stop(now + 0.29);
     },
     playCue(freq = 520, end = 780, dur = 0.13) {
       if (!isActiveAudio()) return;
@@ -361,11 +536,49 @@ window.fightAudio = (() => {
       osc.type = 'triangle';
       osc.frequency.setValueAtTime(freq, now);
       osc.frequency.exponentialRampToValueAtTime(end, now + dur);
-      g.gain.setValueAtTime(0.075, now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + dur);
-      osc.connect(g).connect(master);
+      g.gain.setValueAtTime(0.0005, now);
+      g.gain.linearRampToValueAtTime(0.062, now + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0005, now + dur);
+      osc.connect(g).connect(fxGain);
       osc.start(now);
       osc.stop(now + dur + 0.01);
+    },
+    setAmbient(active) {
+      ambientActive = Boolean(active);
+      syncMix();
+    },
+    playCrowdOutcome(won, draw = false) {
+      if (!isActiveAudio()) return;
+      const now = ctx.currentTime;
+      if (won) {
+        // 5 joyful rising formant voices ("охи-ахи / ура!")
+        for (let i = 0; i < 5; i++) {
+          const base = 210 + i * 12 + Math.random() * 14;
+          spawnFormantVoice(now + i * 0.055, fxGain, 0.95, base, base * 1.48, 520, 920, 980, 1520, 0.095, i % 2 ? 'triangle' : 'sawtooth');
+        }
+        // 9 staggered warm claps
+        for (let i = 0; i < 9; i++) {
+          triggerClap(now + i * 0.11 + Math.random() * 0.05, fxGain, 0.055 * (1 - i * 0.04));
+        }
+      } else {
+        // 5 disappointed falling formant sighs ("оооу / эхх")
+        const dur = draw ? 0.9 : 1.25;
+        for (let i = 0; i < 5; i++) {
+          const base = 245 + i * 8 + Math.random() * 12;
+          spawnFormantVoice(now + i * 0.05, fxGain, dur, base, 140 + Math.random() * 28, 720, 350, 1200, 620, 0.088, i % 2 ? 'triangle' : 'sawtooth');
+        }
+        // crowd exhale from pinkBuf, filter 580
+        const src = ctx.createBufferSource();
+        src.buffer = pinkBuf;
+        const f = ctx.createBiquadFilter();
+        f.type = 'lowpass'; f.frequency.value = 580;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0005, now);
+        g.gain.linearRampToValueAtTime(0.095, now + 0.32);
+        g.gain.exponentialRampToValueAtTime(0.0005, now + 1.55);
+        src.connect(f).connect(g).connect(fxGain);
+        src.start(now, Math.random() * 2, 1.58);
+      }
     },
   };
 })();

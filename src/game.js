@@ -9,6 +9,11 @@ const overlay = document.querySelector('#overlay');
 const message = document.querySelector('#message');
 const start = document.querySelector('#start');
 const soundToggle = document.querySelector('#sound-toggle');
+const exitFightBtn = document.getElementById('exit-fight');
+const headerEl = document.querySelector('header');
+const controlsEl = document.querySelector('.controls');
+const controlsHelpEl = document.querySelector('.controls-help');
+const standingsEl = document.querySelector('.standings');
 const arenaEl = canvas.closest('.arena');
 const picker = document.querySelector('.picker');
 const locPicker = document.querySelector('.loc-picker');
@@ -150,6 +155,7 @@ const TOURNAMENT = {
   continueSeconds: 10,
   intermissionSeconds: 3,
   winPoints: 3,
+  titlePoints: 2,
   finalMessage: 'Чемпион Кащенко',
 };
 
@@ -292,13 +298,30 @@ function getOpponents(heroId) {
   return Object.keys(ROSTER).filter(id => id !== heroId);
 }
 
+function syncAccessibilityLocks() {
+  const introOpen = !introScreen.hidden;
+  const modeOpen = !introOpen && !modeScreen.hidden;
+  const pageBlocked = introOpen || modeOpen;
+  if (modeScreen) modeScreen.inert = introOpen;
+  for (const el of [headerEl, arenaEl, controlsEl, controlsHelpEl, standingsEl]) {
+    if (el) el.inert = pageBlocked;
+  }
+  if (!pageBlocked && controlsEl) {
+    controlsEl.inert = !running;
+    controlsEl.classList.toggle('is-inactive', !running);
+  }
+}
+
 function syncModeUi() {
   const isTour = mode === 'tournament';
   const isLoc = overlayStep === 'location';
   if (!start.disabled) {
-    picker.hidden = isLoc || (isTour && tournament.active);
+    picker.hidden = isLoc || (isTour && (tournament.active || overlayStep === 'victory' || overlayStep === 'intermission' || overlayStep === 'continue'));
     locPicker.hidden = isTour || !isLoc;
   }
+  backBtn.hidden = overlayStep === 'victory';
+  const backSpan = backBtn.querySelector('span');
+  if (backSpan) backSpan.textContent = (!isTour && (overlayStep === 'fighter' || overlayStep === 'rematch')) ? 'Режимы' : 'Назад';
   if (isTour) {
     const opps = tournament.active ? tournament.opponents : getOpponents(selected[0]);
     const r = tournament.active ? tournament.stage - 1 : 0;
@@ -311,7 +334,7 @@ function syncModeUi() {
         : fs;
     }
   } else if (!running) {
-    start.textContent = isLoc ? 'Начать бой' : 'Выбрать арену';
+    start.textContent = overlayStep === 'rematch' ? 'Реванш' : isLoc ? 'Начать бой' : 'Выбрать арену';
   }
   for (const card of locGrid.querySelectorAll('.loc-card')) {
     card.setAttribute('aria-pressed', String(card.dataset.location === selectedLocation));
@@ -319,7 +342,9 @@ function syncModeUi() {
   for (const card of mkGrid.querySelectorAll('.mk-card')) {
     const id = card.dataset.fighter;
     const isP1 = selected[0] === id;
+    const isCpu = mode !== 'tournament' && selected[1] === id;
     card.classList.toggle('is-p1', isP1);
+    card.classList.toggle('is-cpu', isCpu);
     card.setAttribute('aria-pressed', String(isP1));
     const tags = card.querySelector('.mk-tags');
     tags.textContent = '';
@@ -329,6 +354,12 @@ function syncModeUi() {
       t.textContent = '1P';
       tags.append(t);
     }
+    if (isCpu) {
+      const tc = document.createElement('span');
+      tc.className = 'mk-tag mk-tag-cpu';
+      tc.textContent = 'CPU';
+      tags.append(tc);
+    }
   }
 }
 
@@ -336,6 +367,13 @@ function syncMatchupText(preserveMessage = false) {
   const [a, b] = selected.map(id => ROSTER[id]);
   const loc = LOCATIONS[selectedLocation];
   const onMap = !stageScreen.hidden || running || Boolean(ko);
+  syncAccessibilityLocks();
+  headerEl?.classList.toggle('on-map', onMap);
+  arenaEl.classList.toggle('has-modal', !overlay.hidden || !stageScreen.hidden);
+  const inArena = onMap && introScreen.hidden && modeScreen.hidden && overlay.hidden;
+  const onArenaAmbient = towerView.hidden && (!stageScreen.hidden || running || Boolean(ko));
+  audio.setAmbient(onArenaAmbient);
+  if (exitFightBtn) exitFightBtn.hidden = !inArena;
   arenaEl.setAttribute('aria-label', onMap ? loc.name : 'Арена');
   if (headerTitle) {
     headerTitle.textContent = onMap ? (loc.headerTitle || loc.name) : '';
@@ -439,7 +477,7 @@ function recordMatchResult(leftId, rightId, leftHp, rightHp, tournamentWinnerId)
   }
   if (tournamentWinnerId) {
     standings[tournamentWinnerId].titles++;
-    standings[tournamentWinnerId].points += 2;
+    standings[tournamentWinnerId].points += TOURNAMENT.titlePoints;
   }
   saveStandings();
   renderStandings();
@@ -554,6 +592,16 @@ function inputCpu(f, enemy) {
   // --- 7. breathing: short neutral pauses
   if (f.breathe > 0) { f.breathe--; cpuFootwork(f, prof, d); return 0; }
 
+  // --- 6. HP / energy tactics & spam adaptation (needed before guard decision)
+  const botLow = f.hp < f.maxHp * 0.35;
+  const youLow = enemy.hp < enemy.maxHp * 0.3;
+  const bias = {};
+  if (botLow) { if (prof === CPU_PROFILES.turtle) { bias.block = 20; bias.back = 18; } else if (prof === CPU_PROFILES.zoner) { bias.back = 18; bias.jump = 8; } else { bias.step = 16; bias.super = 10; } }
+  if (youLow) { bias.jab = 12; bias.mid = 14; bias.step = 10; }
+  if (f.energy >= 60) bias.super = (bias.super || 0) + 22;
+  if (f._rep >= cfg.spam) { cpuSpamBoost(f, cfg, bias); }
+  const pick = prof.zone[zone];
+
   // --- 2+3. delayed, error-prone block decision
   f.block = false; f.crouch = false;
   const turtleUp = prof === CPU_PROFILES.turtle;
@@ -572,16 +620,6 @@ function inputCpu(f, enemy) {
     }
   }
   if (f.wantLowBlock > 0) f.wantLowBlock--;
-
-  // --- 6. HP / energy tactics
-  const botLow = f.hp < f.maxHp * 0.35;
-  const youLow = enemy.hp < enemy.maxHp * 0.3;
-  const bias = {};
-  if (botLow) { if (prof === CPU_PROFILES.turtle) { bias.block = 20; bias.back = 18; } else if (prof === CPU_PROFILES.zoner) { bias.back = 18; bias.jump = 8; } else { bias.step = 16; bias.super = 10; } }
-  if (youLow) { bias.jab = 12; bias.mid = 14; bias.step = 10; }
-  if (f.energy >= 60) bias.super = (bias.super || 0) + 22;
-  if (f._rep >= cfg.spam) { cpuSpamBoost(f, cfg, bias); }
-  const pick = prof.zone[zone];
 
   // --- 4. micro-chains: advance or start
   const cadence = cfg.cadence + f._cd;
@@ -661,11 +699,17 @@ function advance(f, enemy, cpu) {
     f.y = Math.min(0, f.y + f.vy);
     f.vy = f.y ? f.vy + .62 : 0;
   }
+  if (!f.stun && Math.abs(f.knock) > 0.2) {
+    f.x += f.knock;
+    f.knock *= .78;
+    if (Math.abs(f.knock) <= 0.2) f.knock = 0;
+  }
   if (f.stun) {
     f.dash = null;
     f.stun--;
     f.x += f.knock;
     f.knock *= .86;
+    if (!f.stun) f.knock = 0;
   } else if (f.attack) {
     const duration = framesFor(f.name,f.attack).reduce((sum,frame)=>sum+Math.max(1,frame.time),0);
     if (f.attack === 230 && f.time < 14) f.x += f.facing * 8;
@@ -853,12 +897,15 @@ function showTournamentVictory(name) {
   overlayStep = 'victory';
   overlay.hidden = false;
   syncModeUi();
-  message.textContent = `${TOURNAMENT.finalMessage}: ${ROSTER[name].name}! · Очки: ${tournament.score}`;
+  const totalScore = tournament.score + TOURNAMENT.titlePoints;
+  message.textContent = `${TOURNAMENT.finalMessage}: ${ROSTER[name].name}! · Очки: ${totalScore}`;
   start.textContent = 'Главное меню';
 }
 
 function restartCurrentStage() {
   if (!tournament.active) return;
+  tournament.continueLeft = 0;
+  tournament.intermissionTimer = 0;
   selected[1] = tournament.opponents[tournament.stage - 1];
   selectedLocation = tournament.locations[tournament.stage - 1] || selectedLocation;
   audio.setLocation(selectedLocation);
@@ -881,37 +928,61 @@ function endTournamentSession() {
   syncMatchupText();
 }
 
+function exitArenaToMenu() {
+  clearStageScreen();
+  clearInputs();
+  running = false;
+  ko = null;
+  hitstop = 0;
+  if (mode === 'tournament') { endTournamentSession(); return; }
+  reset();
+  overlay.hidden = false;
+  overlayStep = 'fighter';
+  syncModeUi();
+  syncMatchupText();
+  message.textContent = mode === 'training' ? 'Тренировка окончена' : 'Бой завершён';
+  start.textContent = 'Выбрать арену';
+}
+
 function finishMatch(a, b, draw, leftWon) {
-  audio.playCue(draw ? 360 : leftWon ? 620 : 280, draw ? 300 : leftWon ? 880 : 160, 0.22);
+  if (draw) {
+    audio.playCue(360, 300, 0.22);
+  }
+  if (mode !== 'training') {
+    audio.playCrowdOutcome(!draw && leftWon, draw);
+  }
 
   if (mode === 'tournament') {
     if (draw) {
+      recordMatchResult(a.name, b.name, a.hp, b.hp, null);
       showTournamentContinue(ROSTER[b.name].name);
     } else if (leftWon) {
       tournament.beaten.push(b.name);
       tournament.score += TOURNAMENT.winPoints;
       const nextStage = tournament.stage + 1;
+      const tournamentWinnerId = nextStage > tournament.opponents.length ? a.name : null;
+      recordMatchResult(a.name, b.name, a.hp, b.hp, tournamentWinnerId);
       if (nextStage <= tournament.opponents.length) {
         showTournamentIntermission();
       } else {
         showTournamentVictory(a.name);
       }
     } else {
+      recordMatchResult(a.name, b.name, a.hp, b.hp, null);
       showTournamentContinue(ROSTER[b.name].name);
     }
     syncMatchupText(true);
     return;
   } else {
     recordMatchResult(a.name, b.name, a.hp, b.hp, null);
-    overlayStep = 'fighter';
+    overlayStep = 'rematch';
     syncModeUi();
     if (draw) {
-      message.textContent='Ничья';
+      message.textContent = 'Ничья';
     } else {
-      const winner=ROSTER[(leftWon?a:b).name].name;
-      message.textContent=a.name===b.name?`${winner} (${leftWon?'слева':'справа'}) победил`:`${winner} победил`;
+      const winner = ROSTER[(leftWon ? a : b).name].name;
+      message.textContent = a.name === b.name ? `${winner} (${leftWon ? 'слева' : 'справа'}) победил` : `${winner} победил`;
     }
-    start.textContent='Реванш';
   }
   overlay.hidden=false;
   syncMatchupText(true);
@@ -1447,44 +1518,14 @@ addEventListener('keydown', event => {
     stageAdvance?.();
     return;
   }
-  if (!running && !stageScreen.hidden && mode === 'training' && event.code === 'Escape') {
-    event.preventDefault();
-    clearStageScreen();
-    clearInputs();
-    reset();
-    overlay.hidden = false;
-    overlayStep = 'fighter';
-    syncModeUi();
-    syncMatchupText();
-    message.textContent = 'Тренировка окончена';
-    start.textContent = 'Выбрать арену';
-    return;
-  }
   if (event.code === 'Escape' && !overlay.hidden && overlayStep === 'location') {
     event.preventDefault();
     backBtn.click();
     return;
   }
-  if (event.code === 'Escape' && mode === 'tournament' && (running || overlayStep === 'intermission' || overlayStep === 'continue' || overlayStep === 'victory')) {
+  if (event.code === 'Escape' && (!stageScreen.hidden || running || Boolean(ko) || (mode === 'tournament' && (overlayStep === 'intermission' || overlayStep === 'continue' || overlayStep === 'victory'))) && overlayStep !== 'location' && introScreen.hidden && modeScreen.hidden) {
     event.preventDefault();
-    running = false;
-    clearStageScreen();
-    clearInputs();
-    endTournamentSession();
-    return;
-  }
-  if (event.code === 'Escape' && mode === 'training' && running) {
-    event.preventDefault();
-    running = false;
-    clearStageScreen();
-    clearInputs();
-    reset();
-    overlay.hidden = false;
-    overlayStep = 'fighter';
-    syncModeUi();
-    syncMatchupText();
-    message.textContent = 'Тренировка окончена';
-    start.textContent = 'Выбрать арену';
+    exitArenaToMenu();
     return;
   }
   if (event.code === 'KeyH' && !event.repeat && (running || ko)) {
@@ -1668,6 +1709,8 @@ function showTowerScreen() {
     slot.className = 'tower-slot';
     if (idx === r) {
       const p1Img = document.createElement('img');
+      p1Img.width = 38;
+      p1Img.height = 38;
       p1Img.className = 'tower-p1';
       p1Img.src = hero.thumb;
       p1Img.alt = hero.name;
@@ -1689,6 +1732,8 @@ function showTowerScreen() {
     const oppBox = document.createElement('div');
     oppBox.className = 'tower-opp';
     const oppImg = document.createElement('img');
+    oppImg.width = 40;
+    oppImg.height = 40;
     oppImg.src = opp.thumb;
     oppImg.alt = '';
     const oppName = document.createElement('strong');
@@ -1724,8 +1769,10 @@ function syncSoundUi() {
 
 function unlockAudio() {
   audio.unlock();
-  audio.setLocation(selectedLocation);
+  syncMatchupText(true);
 }
+
+exitFightBtn?.addEventListener('click', exitArenaToMenu);
 
 soundToggle.addEventListener('click', () => {
   audio.toggleMute();
@@ -1749,6 +1796,7 @@ backBtn.addEventListener('click', () => {
   overlay.hidden = true;
   overlayStep = 'fighter';
   modeScreen.hidden = false;
+  syncMatchupText();
   modeChoices[0].focus();
 });
 
@@ -1756,6 +1804,7 @@ introStart.addEventListener('click', () => {
   clearInputs();
   introScreen.hidden = true;
   modeScreen.hidden = false;
+  syncAccessibilityLocks();
   modeChoices[0].focus();
 });
 
@@ -1773,6 +1822,7 @@ function pickMode(nextMode) {
   syncMatchupText();
   reset();
   telegram?.expand();
+  mkGrid.querySelector('.mk-card')?.focus();
 }
 
 for (const btn of modeChoices) {
@@ -1783,6 +1833,7 @@ start.addEventListener('click',()=>{
   unlockAudio();
   telegram?.expand();
   clearInputs();
+  if (overlayStep === 'rematch') { overlayStep = 'fighter'; reset(); overlay.hidden = true; showVsSplash(); return; }
   if (overlayStep === 'intermission') { advanceTournamentStage(); return; }
   if (overlayStep === 'continue') { restartCurrentStage(); return; }
   if (overlayStep === 'victory') { endTournamentSession(); return; }
@@ -1798,6 +1849,7 @@ start.addEventListener('click',()=>{
     overlayStep = 'location';
     syncModeUi();
     syncMatchupText();
+    locGrid.querySelector('.loc-card')?.focus();
     return;
   }
   if (mode === 'tournament' && tournament.active && tournament.locations) {
@@ -1822,6 +1874,8 @@ function buildPicker() {
     const img = document.createElement('img');
     img.src = loc.thumb;
     img.alt = '';
+    img.width = 184;
+    img.height = 104;
     const title = document.createElement('span');
     title.className = 'loc-title';
     title.textContent = loc.name;
@@ -1858,7 +1912,9 @@ function buildPicker() {
     card.append(tags, img, name);
     card.addEventListener('click', () => {
       if (mode === 'tournament' && tournament.active) return;
+      if (overlayStep === 'rematch') overlayStep = 'fighter';
       selected[0] = id;
+      if (mode !== 'tournament' && selected[0] === selected[1]) selected[1] = getOpponents(id)[0];
       if (mode === 'tournament') {
         resetTournamentSession();
         tournament.opponents = getOpponents(id);
@@ -1874,10 +1930,12 @@ function buildPicker() {
     if (!resetStandingsBtn.classList.contains('confirm')) {
       resetStandingsBtn.classList.add('confirm');
       resetStandingsBtn.textContent = 'Точно сбросить?';
+      standingsStatus.textContent = 'Нажмите ещё раз — вся статистика будет очищена';
       clearTimeout(resetTimer);
       resetTimer = setTimeout(() => {
         resetStandingsBtn.classList.remove('confirm');
         resetStandingsBtn.textContent = 'Сбросить';
+        renderStandings();
       }, 3500);
       return;
     }
@@ -1893,6 +1951,7 @@ function buildPicker() {
 buildPicker();
 syncModeUi();
 syncSoundUi();
+syncAccessibilityLocks();
 renderStandings();
 
 Promise.all(Object.values(sprites).map(sprite=>new Promise((resolve,reject)=>{
@@ -1905,6 +1964,7 @@ Promise.all(Object.values(sprites).map(sprite=>new Promise((resolve,reject)=>{
   start.disabled=false;
   picker.hidden=false;
   introStart.disabled = false;
+  introStart.textContent = 'СТАРТ';
   for (const btn of modeChoices) btn.disabled = false;
   syncModeUi();
   syncMatchupText();
@@ -1915,6 +1975,7 @@ Promise.all(Object.values(sprites).map(sprite=>new Promise((resolve,reject)=>{
   modeScreen.hidden = true;
   overlay.hidden = false;
   message.textContent='Арена не загрузилась. Обнови страницу.';
+  syncAccessibilityLocks();
   telegram?.ready();
   console.error(error);
 });
