@@ -67,6 +67,11 @@ const ROSTER = {
     damage:{200:60, 230:105},
     body:{ halfW:102, standH:405, crouchH:235, push:92 },
   },
+  maslo: {
+    name:'Маслач', genitive:'Маслача', maxHp:1000, speed:6, blockSpeed:3.7, jump:-13.8,
+    thumb:'assets/characters/maslo/maslo-9000-2.png', rebound:false, cpu:'rushdown', cpuActions:[220,220,200,250,260],
+    body:{ halfW:70, standH:440, crouchH:280, push:66 },
+  },
 };
 const CPU_PROFILES = {
   rushdown: { chainW:30, zone:{ close:{step:14,jab:16,mid:15,low:10,super:8,jump:7,back:0,block:18},
@@ -137,11 +142,26 @@ const LOCATIONS = {
     ],
     particles:['#fff6d870', '#dcebff68'],
   },
+  arena: {
+    name:'Компьютерный клуб',
+    sub:'Компьютеры и терпение',
+    thumb:'assets/locations/arena/arena-0-0.jpg',
+    ground:610,
+    world: { minX:0, minY:0, maxX:1280, maxY:720 },
+    bounds:[85, 1195],
+    hasChase:false,
+    drawAmbient() {},
+    layers:[
+      {key:'arena-0-0', x:0, y:0},
+      {key:'arena-girl', x:175, y:520},
+    ],
+    particles:['#dcebff30', '#fff6d830'],
+  },
 };
 
 const TOURNAMENT = {
-  stages: 2,
-  locationOrder: ['park', 'peno', 'ozon'],
+  stages: 3,
+  locationOrder: ['park', 'peno', 'ozon', 'arena'],
   ai: [
     { react:[18,25], err:0.45, chain:2, spam:5, cadence:16, blockPct:30 },
     { react:[12,16], err:0.25, chain:3, spam:4, cadence:12, blockPct:40 },
@@ -529,6 +549,7 @@ function inputCpu(f, enemy) {
   const spec = ROSTER[f.name];
   const prof = CPU_PROFILES[spec.cpu] || CPU_PROFILES.rushdown;
   const cfg = cpuCfg();
+  const bias = {};
   const d = Math.abs(f.x - enemy.x);
   const zone = d < 155 ? 'close' : d < 250 ? 'mid' : 'far';
 
@@ -572,7 +593,6 @@ function inputCpu(f, enemy) {
   // --- 6. HP / energy tactics
   const botLow = f.hp < f.maxHp * 0.35;
   const youLow = enemy.hp < enemy.maxHp * 0.3;
-  const bias = {};
   if (botLow) { if (prof === CPU_PROFILES.turtle) { bias.block = 20; bias.back = 18; } else if (prof === CPU_PROFILES.zoner) { bias.back = 18; bias.jump = 8; } else { bias.step = 16; bias.super = 10; } }
   if (youLow) { bias.jab = 12; bias.mid = 14; bias.step = 10; }
   if (f.energy >= 60) bias.super = (bias.super || 0) + 22;
@@ -690,10 +710,11 @@ function advance(f, enemy, cpu) {
 
 function bodyMetrics(f) {
   const b = ROSTER[f.name].body;
+  const heightScale = ROSTER[f.name].heightScale ?? 1;
   return {
     halfW: b.halfW * bodyScale,
-    standH: b.standH * bodyScale,
-    crouchH: b.crouchH * bodyScale,
+    standH: b.standH * bodyScale * heightScale,
+    crouchH: b.crouchH * bodyScale * heightScale,
     push: b.push * bodyScale,
   };
 }
@@ -718,8 +739,9 @@ function hitBox(f) {
   const x1=f.x+(left+frame.x)*artScale*f.facing;
   const x2=f.x+(right+frame.x)*artScale*f.facing;
   const g = currentGround();
+  const heightScale = ROSTER[f.name].heightScale ?? 1;
   return {left:Math.min(x1,x2), right:Math.max(x1,x2),
-    top:g+f.y+(top+frame.y)*artScale, bottom:g+f.y+(bottom+frame.y)*artScale};
+    top:g+f.y+(top+frame.y)*artScale*heightScale, bottom:g+f.y+(bottom+frame.y)*artScale*heightScale};
 }
 
 function drawDebugBoxes() {
@@ -1069,20 +1091,27 @@ function update() {
   }
 }
 
-function drawSprite(key, x,y,scale=1,face=1,flip='') {
+function drawSprite(key, x,y,scale=1,face=1,flip='',rotation=0) {
   const data=sprites[key];
   if (!data) return;
   ctx.save();
   ctx.translate(x,y);
   ctx.scale(scale*face*(flip.includes('H')?-1:1),scale*(flip.includes('V')?-1:1));
-  ctx.drawImage(data.image,-data.x,-data.y);
+  if (rotation) ctx.rotate(rotation);
+  const sx = data.scaleX ?? data.scale ?? 1;
+  const sy = data.scaleY ?? data.scale ?? 1;
+  ctx.drawImage(data.image,-data.x*sx,-data.y*sy,data.w*sx,data.h*sy);
   ctx.restore();
 }
 
 function drawFighter(f) {
   const frame=frameAt(framesFor(f.name,f.action),f.time,!f.attack && !f.stun);
   const shake = hitstop > 0 && f.stun ? Math.sin(hitstop * 2.4) * 5 * bodyScale : 0;
-  drawSprite(frame.key,f.x+shake+frame.x*f.facing*artScale,currentGround()+f.y+frame.y*artScale,artScale,f.facing,frame.flip);
+  ctx.save();
+  ctx.translate(f.x+shake,currentGround()+f.y);
+  ctx.scale(1,ROSTER[f.name].heightScale ?? 1);
+  drawSprite(frame.key,frame.x*f.facing*artScale,frame.y*artScale,artScale,f.facing,frame.flip,frame.rotation);
+  ctx.restore();
 }
 
 function roundRectPath(x, y, w, h, r) {
