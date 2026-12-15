@@ -8,6 +8,7 @@ window.fightAudio = (() => {
   let parkGain = null;
   let penoGain = null;
   let ozonGain = null;
+  let arenaGain = null;
   let crowdBoost = null;
   let pinkBuf = null;
   let whiteBuf = null;
@@ -193,6 +194,37 @@ window.fightAudio = (() => {
     hum.frequency.value = 100;
     addLfo(0.18, 0.003, humVol.gain, 0.009);
     hum.connect(humVol).connect(ozonGain);
+    hum.start();
+  }
+
+  function buildArenaBus() {
+    arenaGain = ctx.createGain();
+    arenaGain.gain.value = 0;
+    arenaGain.connect(master);
+
+    // Steady ventilation and computer fans.
+    const room = ctx.createBiquadFilter();
+    room.type = 'lowpass';
+    room.frequency.value = 620;
+    const roomVol = ctx.createGain();
+    roomVol.gain.value = 0.065;
+    makeLoop(pinkBuf, 1.2).connect(room).connect(roomVol).connect(arenaGain);
+
+    const fans = ctx.createBiquadFilter();
+    fans.type = 'bandpass';
+    fans.Q.value = 0.8;
+    addLfo(0.08, 180, fans.frequency, 2200);
+    const fansVol = ctx.createGain();
+    addLfo(0.13, 0.003, fansVol.gain, 0.012);
+    makeLoop(whiteBuf, 0.4).connect(fans).connect(fansVol).connect(arenaGain);
+
+    // Quiet electrical hum under the fan noise.
+    const hum = ctx.createOscillator();
+    const humVol = ctx.createGain();
+    hum.type = 'sine';
+    hum.frequency.value = 100;
+    humVol.gain.value = 0.005;
+    hum.connect(humVol).connect(arenaGain);
     hum.start();
   }
 
@@ -406,9 +438,11 @@ window.fightAudio = (() => {
     parkGain.gain.cancelScheduledValues(now);
     penoGain.gain.cancelScheduledValues(now);
     ozonGain.gain.cancelScheduledValues(now);
-    parkGain.gain.setTargetAtTime(ambientActive && locationId === 'park' ? 0.85 : 0, now, 0.22);
-    penoGain.gain.setTargetAtTime(ambientActive && locationId === 'peno' ? 0.90 : 0, now, 0.22);
-    ozonGain.gain.setTargetAtTime(ambientActive && locationId === 'ozon' ? 0.92 : 0, now, 0.22);
+    arenaGain.gain.cancelScheduledValues(now);
+    parkGain.gain.setTargetAtTime(locationId === 'park' ? 0.85 : 0, now, 0.22);
+    penoGain.gain.setTargetAtTime(locationId === 'peno' ? 0.95 : 0, now, 0.22);
+    ozonGain.gain.setTargetAtTime(locationId === 'ozon' ? 0.9 : 0, now, 0.22);
+    arenaGain.gain.setTargetAtTime(locationId === 'arena' ? 0.9 : 0, now, 0.22);
   }
 
   function unlock() {
@@ -436,8 +470,7 @@ window.fightAudio = (() => {
       buildParkBus();
       buildPenoBus();
       buildOzonBus();
-      scheduleParkCrowd();
-      scheduleOzonTraffic();
+      buildArenaBus();
       scheduleWaveLap();
       scheduleBird();
     }
