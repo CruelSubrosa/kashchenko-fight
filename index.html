@@ -26,28 +26,25 @@
     <button type="button" id="intro-start" disabled>СТАРТ</button>
   </div>
 </div>
-<div id="mode-screen" class="intro-screen mode-screen" hidden>
-  <div class="intro-bg">
-    <img src="assets/locations/park/park-0-0.jpg" alt="" width="1774" height="887">
-    <span class="intro-scrim"></span>
-  </div>
-  <div class="intro-content mode-content">
-    <h2 class="mode-title">ВЫБЕРИ РЕЖИМ</h2>
-    <div class="mode-choices" role="group" aria-label="Режим игры">
-      <button type="button" class="mode-choice" data-mode-pick="versus" disabled>
-        <strong>Быстрый бой</strong>
-        <span>Один матч против компьютера</span>
-      </button>
-      <button type="button" class="mode-choice" data-mode-pick="tournament" disabled>
-        <strong>Турнир</strong>
-        <span>Победи всех соперников</span>
-      </button>
-      <button type="button" class="mode-choice" data-mode-pick="training" disabled>
-        <strong>Тренировка</strong>
-        <span>Манекен не отвечает, пробуй приёмы</span>
-      </button>
+<div id="mode-screen" class="mode-screen" hidden>
+    <div class="mode-menu">
+        <h1>ВЫБЕРИ РЕЖИМ</h1>
+        <div class="mode-divider" aria-hidden="true"></div>
+        <div class="mode-grid">
+            <button type="button" class="mode-card" data-mode="quick" data-mode-pick="versus" disabled>
+                <strong>БЫСТРЫЙ БОЙ</strong>
+                <span>Один матч против компьютера</span>
+            </button>
+            <button type="button" class="mode-card selected" data-mode="tournament" data-mode-pick="tournament" disabled>
+                <strong>ТУРНИР</strong>
+                <span>Вытерпи всех соперников</span>
+            </button>
+            <button type="button" class="mode-card" data-mode="training" data-mode-pick="training" disabled>
+                <strong>ТРЕНИРОВКА</strong>
+                <span>Груша не отвечает, пробуй приёмы</span>
+            </button>
+        </div>
     </div>
-  </div>
 </div>
 <header><h2 id="header-title" class="header-title" hidden></h2><div class="header-meta"><span id="matchup">Урбан · Озон</span><button type="button" id="exit-fight" class="sound-btn" hidden>В МЕНЮ</button><button type="button" id="sound-toggle" class="sound-btn" aria-pressed="true"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path class="sound-wave" d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14"/><path class="sound-mute" d="M22 9l-6 6M16 9l6 6" hidden/></svg><span class="sound-label">Звук</span></button></div></header>
 <section class="arena" aria-label="Арена">
@@ -64,6 +61,7 @@
 <div class="loc-grid" role="group" aria-label="Локации"></div>
 </div>
 <div class="overlay-actions">
+<span class="fighter-mode-label">РЕЖИМ / 1 ИГРОК</span>
 <button type="button" id="back" class="back-btn"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg><span>Назад</span></button>
 <button type="button" id="start" disabled>НАЧАТЬ</button>
 </div>
@@ -71,8 +69,8 @@
 <div id="stage-screen" class="stage-screen" hidden aria-live="polite">
 <div id="countdown" class="countdown" hidden aria-live="polite"></div>
 <div class="tower-view" hidden>
-<div class="stage-kicker">ТУРНИРНАЯ ЛЕСТНИЦА</div>
-<div class="tower-stack"></div>
+<div class="tower-heading"><div class="stage-kicker">ТУРНИРНАЯ ЛЕСТНИЦА</div><h2 class="tower-title"></h2><div class="stage-divider"></div></div>
+<div class="tower-viewport"><div class="tower-stack"></div></div>
 </div>
 <div class="vs-view" hidden>
 <div class="vs-fighter vs-left"><img alt="" width="100" height="100"><span class="vs-name"></span></div>

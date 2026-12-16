@@ -37,7 +37,17 @@ const resetStandingsBtn = document.querySelector('#reset-standings');
 const introScreen = document.getElementById('intro-screen');
 const introStart = document.getElementById('intro-start');
 const modeScreen = document.getElementById('mode-screen');
-const modeChoices = document.querySelectorAll('.mode-choice');
+const modeChoices = document.querySelectorAll('.mode-card');
+const modeCards = [...modeChoices];
+let modeSel = 1;
+function selectModeIdx(i) {
+  modeSel = (i + modeCards.length) % modeCards.length;
+  modeCards.forEach((c, j) => {
+    c.classList.toggle('selected', j === modeSel);
+    c.setAttribute('aria-pressed', String(j === modeSel));
+  });
+  (modeCards[modeSel] || modeChoices[0]).focus();
+}
 const telegram = window.Telegram?.WebApp;
 const STORAGE_KEY = 'kashchenko_standings_v1';
 const defaultGround = 603;
@@ -253,6 +263,7 @@ let standings = loadStandings();
 let resetTimer = 0;
 let stageTimer = 0;
 let stageCueTimer = 0;
+let towerTimers = [];
 let countdownStep = -1;
 let countdownBase = 0;
 let stageAdvance = null;
@@ -323,6 +334,11 @@ function syncAccessibilityLocks() {
   const modeOpen = !introOpen && !modeScreen.hidden;
   const pageBlocked = introOpen || modeOpen;
   if (modeScreen) modeScreen.inert = introOpen;
+  if (modeChoices.length) modeChoices.forEach((c, i) => {
+    const on = i === modeSel;
+    c.setAttribute('aria-pressed', String(on));
+    c.classList.toggle('selected', on);
+  });
   for (const el of [headerEl, arenaEl, controlsEl, controlsHelpEl, standingsEl]) {
     if (el) el.inert = pageBlocked;
   }
@@ -335,6 +351,7 @@ function syncAccessibilityLocks() {
 function syncModeUi() {
   const isTour = mode === 'tournament';
   const isLoc = overlayStep === 'location';
+  overlay.classList.toggle('tournament-picker', isTour && !tournament.active && overlayStep === 'fighter');
   if (!start.disabled) {
     picker.hidden = isLoc || (isTour && (tournament.active || overlayStep === 'victory' || overlayStep === 'intermission' || overlayStep === 'continue'));
     locPicker.hidden = isTour || !isLoc;
@@ -532,6 +549,7 @@ function reset() {
 
 function move(f, action) {
   if (f.action === action) return;
+  f.previousAction = f.action;
   f.action = action;
   f.time = 0;
 }
@@ -879,7 +897,7 @@ function beginTournament() {
   syncMatchupText();
 }
 
-function advanceTournamentStage() {
+function advanceTournamentStage(afterVictory = false) {
   if (!tournament.active) return;
   tournament.intermissionTimer = 0;
   tournament.stage++;
@@ -892,7 +910,7 @@ function advanceTournamentStage() {
   reset();
   overlay.hidden = true;
   overlayStep = 'fighter';
-  showTowerScreen();
+  showTowerScreen(afterVictory);
 }
 
 function showTournamentIntermission() {
@@ -940,7 +958,7 @@ function restartCurrentStage() {
   reset();
   overlay.hidden = true;
   overlayStep = 'fighter';
-  showVsSplash();
+  showCountdown();
 }
 
 function endTournamentSession() {
@@ -948,9 +966,9 @@ function endTournamentSession() {
   overlay.hidden = true;
   overlayStep = 'fighter';
   modeScreen.hidden = false;
-  modeChoices[0].focus();
   syncModeUi();
   syncMatchupText();
+  selectModeIdx(modeSel);
 }
 
 function exitArenaToMenu() {
@@ -988,7 +1006,7 @@ function finishMatch(a, b, draw, leftWon) {
       const tournamentWinnerId = nextStage > tournament.opponents.length ? a.name : null;
       recordMatchResult(a.name, b.name, a.hp, b.hp, tournamentWinnerId);
       if (nextStage <= tournament.opponents.length) {
-        showTournamentIntermission();
+        advanceTournamentStage(true);
       } else {
         showTournamentVictory(a.name);
       }
@@ -1198,7 +1216,143 @@ function drawSprite(key, x,y,scale=1,face=1,flip='',rotation=0) {
 }
 
 function drawFighter(f) {
-  const frame=frameAt(framesFor(f.name,f.action),f.time,!f.attack && !f.stun);
+  let frame=frameAt(framesFor(f.name,f.action),f.time,!f.attack && !f.stun);
+  // Visual transitions only. Input, collisions and jump physics stay immediate.
+  if (f.name === 'flint' && !f.attack && !f.stun) {
+    if (f.action === 0 && f.vy < 0) frame = animations.flint[40][0];
+    else if (f.action === 0 && f.time < 10) {
+      const exit = {11:12, 131:12, 121:122, 150:122, 50:44}[f.previousAction];
+      if (exit && f.time <= (exit === 44 ? 9 : exit === 12 ? 7 : 4)) {
+        frame = frameAt(animations.flint[exit], f.time - 1, false);
+      }
+    } else if (f.action === 11 && f.previousAction === 131) {
+      frame = animations.flint[11][f.time < 4 ? 1 : 2];
+    }
+  }
+  if (f.name === 'flint' && f.crouch && (f.action === 150 || f.action === 121)) {
+    frame = animations.flint[131][1];
+  }
+  if (f.name === 'urban' && !f.attack && !f.stun && !f.dash && !f.y) {
+    const grounded = f.action === 0 || f.action === 20 || f.action === 21;
+    if (grounded && f.previousAction === 50 && f.time <= 5) frame = animations.urban[44][0];
+  }
+  const striking = frame.key === 'flint-punch' || frame.key === 'flint-kick';
+  if (frame.scale || striking || frame.key === 'flint-stance' || frame.key === 'flint-step') {
+    const walking = frame.key === 'flint-step';
+    const width = frame.width ?? (striking ? 887 : walking ? 512 : 724);
+    const height = frame.height ?? (striking ? 443 : width);
+    const scale = artScale * (frame.scale ?? (striking ? 1.10 : walking ? .97 : .67));
+    ctx.save();
+    if (f.name === 'flint') ctx.filter = 'contrast(94%) saturate(88%) brightness(104%)';
+    // Keep Urban's extended toes above the floor on takeoff and descent.
+    const lift = frame.key === 'urban-jump' && !frame.sx
+      ? Math.min(f.y, (frame.footY - (frame.sy ? 604 : 628)) * scale) : f.y;
+    ctx.translate(f.x, currentGround() + lift);
+    ctx.scale(scale * f.facing, scale);
+    ctx.drawImage(sprites[frame.key].image, frame.sx, frame.sy ?? 0, width, height, -frame.centerX, -(frame.footY ?? 710), width, height);
+    ctx.restore();
+    return;
+  }
+  if (frame.key === 'urban-step') {
+    const scale = artScale * .78;
+    ctx.save();
+    ctx.translate(f.x, currentGround() + f.y);
+    ctx.scale(scale * f.facing, scale);
+    ctx.drawImage(sprites[frame.key].image, frame.sx, frame.sy, 627, 627, -290, -frame.footY, 627, 627);
+    ctx.restore();
+    return;
+  }
+  if (frame.key === 'urban-stance') {
+    const scale = artScale * .81;
+    ctx.save();
+    ctx.translate(f.x, currentGround() + f.y);
+    ctx.scale(f.facing * scale, scale);
+    ctx.translate(frame.eyeX - frame.footX - 185, frame.eyeY - frame.footY);
+    // Keep the entire jaw and hairline together as the shoulders move.
+    const sheet = sprites[frame.key].image;
+    const head = new Path2D('M-95 -100 H60 V10 L38 22 Q34 69 -8 67 Q-70 61 -78 19 L-78 3 L-78 -17 L-95 -30 Z');
+    const body = new Path2D();
+    body.rect(-627, -627, 1254, 1254);
+    body.addPath(head);
+    ctx.save();
+    ctx.clip(body, 'evenodd');
+    // Trim the old nape above the collar, which drops on the inhale.
+    const collarY = frame.sy && !frame.sx ? 26 : 2;
+    ctx.beginPath();
+    ctx.moveTo(-627, collarY);
+    ctx.lineTo(-80, collarY);
+    ctx.lineTo(-78, -18);
+    ctx.lineTo(627, -18);
+    ctx.lineTo(627, 627);
+    ctx.lineTo(-627, 627);
+    ctx.clip();
+    ctx.drawImage(sheet, frame.sx, frame.sy, 627, 627, -frame.eyeX, -frame.eyeY, 627, 627);
+    ctx.restore();
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(-72, 32, 104, 42);
+    ctx.clip();
+    ctx.strokeStyle = '#532e23';
+    ctx.lineWidth = 3;
+    ctx.stroke(head);
+    ctx.restore();
+    ctx.clip(head);
+    ctx.drawImage(sheet, 0, 0, 627, 627, -369, -98, 627, 627);
+    ctx.scale(1.53, 1.53);
+    ctx.beginPath();
+    ctx.moveTo(-26, -6);
+    ctx.lineTo(-16, -29);
+    ctx.lineTo(17, -25);
+    ctx.lineTo(24, -4);
+    ctx.lineTo(21, 21);
+    ctx.lineTo(13, 36);
+    ctx.lineTo(-7, 37);
+    ctx.lineTo(-25, 21);
+    ctx.closePath();
+    ctx.clip();
+    ctx.drawImage(sprites['urban-9000-2'].image, -56, -56);
+    if (!reducedMotion.matches) {
+      f.nextBlink ??= ticks + 140 + Math.floor(Math.random() * 200);
+      const age = ticks - f.nextBlink;
+      if (age >= 9) {
+        f.nextBlink = ticks + 160 + Math.floor(Math.random() * 240);
+      } else if (age >= 0) {
+        const closed = Math.min(1, (age + 1) / 3, (9 - age) / 3);
+        for (const [x, y, width] of [[-6, -2, 12], [16, -2, 7]]) {
+          ctx.fillStyle = '#d78e6a';
+          ctx.fillRect(x, y, width, closed * 5);
+          ctx.beginPath();
+          ctx.moveTo(x, y + closed * 4);
+          ctx.quadraticCurveTo(x + width / 2, y + closed * 6, x + width, y + closed * 4);
+          ctx.strokeStyle = '#4b251d';
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+        }
+      }
+    }
+    ctx.restore();
+    return;
+  }
+  if (f.name === 'urban' && f.action >= 120 && f.action <= 151 && frame.key.startsWith('urban-0-9')) {
+    // Join inside the shorts, keeping the moving hand in front of the fixed legs.
+    const upper = sprites[frame.key];
+    ctx.save();
+    ctx.translate(f.x, currentGround() + f.y);
+    ctx.scale(f.facing * artScale, artScale);
+    ctx.translate(-184, -484);
+    const turned = frame.key === 'urban-0-9';
+    ctx.save();
+    ctx.clip(new Path2D('M-20 255 H68 V290 H145 V267 H248 V255 H410 V500 H-20 Z'));
+    ctx.drawImage(sprites['urban-guard-base'].image, -8, 9, 390, 485);
+    ctx.restore();
+    // Overlap inside the fabric, following the folds around the wrist.
+    ctx.clip(new Path2D(turned
+      ? 'M-10 0 H400 V261 H268 L266 272 H235 L160 297 H66 L51 259 L56 240 L45 229 H-10 Z'
+      : 'M-10 0 H400 V261 H268 L266 274 H230 L140 295 V311 H72 V296 L48 265 H-10 Z'));
+    ctx.drawImage(upper.image, 184 - upper.x, 484 - upper.y);
+    ctx.restore();
+    return;
+  }
   const shake = hitstop > 0 && f.stun ? Math.sin(hitstop * 2.4) * 5 * bodyScale : 0;
   ctx.save();
   ctx.translate(f.x+shake,currentGround()+f.y);
@@ -1222,114 +1376,88 @@ function drawHud(f, right) {
   const portSize = 86;
   const px = right ? 1280 - 18 - portSize : 18;
   const py = 16;
-  const accent = right ? '#f2803f' : '#f3cb68';
   const bx = right ? 698 : 112;
   const bw = 470;
   const by = 20;
   const bh = 34;
+  const CREAM = '#E3DFCF', DARK = '#22241F', BORDER = '#676D5C', YELLOW = '#D6B34E', INK = '#22241F';
 
-  // Portrait frame keeps faces crisp against both dark trees and bright sky.
+  // Flat portrait panel: cream frame, dark fill, hard corners.
   ctx.save();
-  roundRectPath(px, py, portSize, portSize, 12);
-  ctx.lineWidth = 6;
-  ctx.strokeStyle = '#0b100dd9';
-  ctx.stroke();
-  ctx.fillStyle = '#182119';
-  ctx.fill();
+  ctx.beginPath(); ctx.rect(px, py, portSize, portSize);
+  ctx.lineWidth = 3; ctx.strokeStyle = CREAM; ctx.stroke();
+  ctx.fillStyle = DARK; ctx.fill();
 
   ctx.save();
-  roundRectPath(px + 3, py + 3, portSize - 6, portSize - 6, 9);
+  ctx.beginPath(); ctx.rect(px + 3, py + 3, portSize - 6, portSize - 6);
   ctx.clip();
-  ctx.fillStyle = '#131b17';
+  ctx.fillStyle = '#1c1e1a';
   ctx.fillRect(px + 3, py + 3, portSize - 6, portSize - 6);
   drawSprite(f.name + '-9000-2', right ? px + portSize - 3 : px + 3, py + 3, (portSize - 6) / 100, right ? -1 : 1);
   ctx.restore();
 
-  roundRectPath(px, py, portSize, portSize, 12);
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = accent;
-  ctx.stroke();
-
-  // HP bar track + remaining life bar.
-  roundRectPath(bx, by, bw, bh, 9);
-  ctx.lineWidth = 6;
-  ctx.strokeStyle = '#0b100dd9';
-  ctx.stroke();
-  ctx.fillStyle = '#131b17f2';
-  ctx.fill();
-  ctx.lineWidth = 2.5;
-  ctx.strokeStyle = '#8c9679';
-  ctx.stroke();
+  // Flat HP bar track with cream frame.
+  ctx.beginPath(); ctx.rect(bx, by, bw, bh);
+  ctx.lineWidth = 6; ctx.strokeStyle = '#0b100dd9'; ctx.stroke();
+  ctx.fillStyle = DARK; ctx.fill();
+  ctx.lineWidth = 2.5; ctx.strokeStyle = BORDER; ctx.stroke();
 
   const innerX = bx + 4;
   const innerY = by + 4;
   const innerW = bw - 8;
   const innerH = bh - 8;
-  roundRectPath(innerX, innerY, innerW, innerH, 6);
-  ctx.fillStyle = '#1e271f';
-  ctx.fill();
+  ctx.beginPath(); ctx.rect(innerX, innerY, innerW, innerH);
+  ctx.fillStyle = '#1e271f'; ctx.fill();
 
   const ratio = Math.max(0, Math.min(1, f.hp / f.maxHp));
   const lifeW = Math.round(innerW * ratio);
   if (lifeW > 0) {
     const fillX = right ? innerX : innerX + innerW - lifeW;
     ctx.save();
-    roundRectPath(innerX, innerY, innerW, innerH, 6);
+    ctx.beginPath(); ctx.rect(innerX, innerY, innerW, innerH);
     ctx.clip();
-    ctx.fillStyle = ratio > .3 ? '#f3cb68' : '#f2803f';
+    ctx.fillStyle = YELLOW;
     ctx.fillRect(fillX, innerY, lifeW, innerH);
-    ctx.fillStyle = '#fff6dc4d';
-    ctx.fillRect(fillX, innerY, lifeW, 5);
     ctx.restore();
   }
 
-  // Nameplate directly under the HP bar for high legibility on any backdrop.
+  // Flat nameplate: cream frame, dark fill, cream uppercase name.
   const label = ROSTER[f.name].name.toUpperCase();
-  ctx.font = '800 22px system-ui, sans-serif';
+  ctx.font = '800 22px "Montserrat", system-ui, sans-serif';
   const nw = Math.max(128, Math.ceil(ctx.measureText(label).width) + 28);
   const nx = right ? 1168 - nw : 112;
   const ny = 62;
   const nh = 34;
-  roundRectPath(nx, ny, nw, nh, 8);
-  ctx.lineWidth = 5;
-  ctx.strokeStyle = '#0b100dd9';
-  ctx.stroke();
-  ctx.fillStyle = '#131b17f2';
-  ctx.fill();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = right ? '#f2803fc4' : '#f3cb68c4';
-  ctx.stroke();
+  ctx.beginPath(); ctx.rect(nx, ny, nw, nh);
+  ctx.lineWidth = 5; ctx.strokeStyle = '#0b100dd9'; ctx.stroke();
+  ctx.fillStyle = DARK; ctx.fill();
+  ctx.lineWidth = 2; ctx.strokeStyle = CREAM; ctx.stroke();
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#fff4d9';
+  ctx.fillStyle = CREAM;
   ctx.fillText(label, nx + nw / 2, ny + nh / 2 + 1);
   ctx.restore();
 }
 
 function drawClock() {
   const cw = 96;
-  const ch = 76;
+  const ch = 96;
   const cx = 640 - cw / 2;
   const cy = 16;
   const remaining = Math.max(0, 60 - Math.floor(ticks / 60));
-  const urgent = mode !== 'training' && remaining <= 10;
+  const CREAM = '#E3DFCF', DARK = '#22241F';
 
   ctx.save();
-  roundRectPath(cx, cy, cw, ch, 12);
-  ctx.lineWidth = 6;
-  ctx.strokeStyle = '#0b100dd9';
-  ctx.stroke();
-  ctx.fillStyle = '#131b17f2';
-  ctx.fill();
-  ctx.lineWidth = 2.5;
-  ctx.strokeStyle = urgent ? '#f2803f' : '#f3cb68';
-  ctx.stroke();
+  ctx.beginPath(); ctx.rect(cx, cy, cw, ch);
+  ctx.lineWidth = 6; ctx.strokeStyle = '#0b100dd9'; ctx.stroke();
+  ctx.fillStyle = DARK; ctx.fill();
+  ctx.lineWidth = 3; ctx.strokeStyle = CREAM; ctx.stroke();
 
-  ctx.font = mode === 'training' ? '900 44px system-ui, sans-serif' : '900 46px system-ui, sans-serif';
+  ctx.font = '400 40px "IBM Plex Mono", ui-monospace, monospace';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = urgent ? '#f2803f' : '#fff4d9';
+  ctx.fillStyle = CREAM;
   ctx.fillText(mode === 'training' ? '∞' : String(remaining), 640, cy + ch / 2 + 2);
   ctx.restore();
 }
@@ -1461,6 +1589,7 @@ function drawOzonRoom(seconds) {
 }
 
 function draw(now) {
+  if (!towerView.hidden) return;
   ctx.clearRect(0,0,1280,720);
   if (!running && !ko && stageScreen.hidden) return;
   const loc = LOCATIONS[selectedLocation];
@@ -1497,11 +1626,7 @@ function draw(now) {
     ctx.save();
     ctx.translate(f.x, g - 2);
     ctx.scale(1, .16);
-    const grad = ctx.createRadialGradient(0, 0, rx * .15, 0, 0, rx);
-    grad.addColorStop(0, `rgba(14, 9, 5, ${(.58 * air).toFixed(2)})`);
-    grad.addColorStop(.55, `rgba(14, 9, 5, ${(.32 * air).toFixed(2)})`);
-    grad.addColorStop(1, 'rgba(14, 9, 5, 0)');
-    ctx.fillStyle = grad;
+    ctx.fillStyle = `rgba(14, 9, 5, ${(.32 * air * (walkAir || 1)).toFixed(2)})`;
     ctx.beginPath();
     ctx.arc(0, 0, rx, 0, Math.PI * 2);
     ctx.fill();
@@ -1554,10 +1679,20 @@ addEventListener('keydown', event => {
     return;
   }
   if (!modeScreen.hidden) {
+    if (event.code === 'ArrowLeft' || event.code === 'ArrowUp') {
+      event.preventDefault();
+      selectModeIdx((modeSel - 1 + modeCards.length) % modeCards.length);
+      return;
+    }
+    if (event.code === 'ArrowRight' || event.code === 'ArrowDown') {
+      event.preventDefault();
+      selectModeIdx((modeSel + 1) % modeCards.length);
+      return;
+    }
     if (event.code === 'Enter' || event.code === 'Space') {
       event.preventDefault();
       const active = document.activeElement;
-      (active && modeScreen.contains(active) ? active : modeChoices[0]).click();
+      (active && modeScreen.contains(active) ? active : modeChoices[modeSel]).click();
     }
     return;
   }
@@ -1652,6 +1787,8 @@ function loop(now) {
 }
 
 function clearStageScreen() {
+  towerTimers.forEach(clearTimeout);
+  towerTimers = [];
   clearTimeout(stageTimer);
   clearTimeout(stageCueTimer);
   stageTimer = 0;
@@ -1663,6 +1800,7 @@ function clearStageScreen() {
   countdownEl.textContent = '';
   countdownEl.hidden = true;
   stageScreen.hidden = true;
+  stageScreen.classList.remove('showing-tower');
   towerView.hidden = true;
   vsView.hidden = true;
 }
@@ -1700,6 +1838,7 @@ function showCountdown() {
   clearTimeout(stageTimer);
   stageTimer = 0;
   stageAdvance = null;
+  stageScreen.classList.remove('showing-tower');
   towerView.hidden = true;
   vsView.hidden = true;
   countdownBase = 0;
@@ -1731,7 +1870,7 @@ function showVsSplash() {
   vsRight.querySelector('.vs-name').textContent = rightSpec.name.toUpperCase();
   vsSub.textContent = mode === 'tournament'
     ? `Этап ${tournament.stage} / ${tournament.opponents.length}`
-    : mode === 'training' ? 'Тренировка · манекен не отвечает' : 'Свободный бой';
+    : mode === 'training' ? 'Тренировка · груша не отвечает' : 'Свободный бой';
   vsView.hidden = false;
   stageScreen.hidden = false;
   syncMatchupText();
@@ -1740,45 +1879,20 @@ function showVsSplash() {
   stageTimer = setTimeout(showCountdown, 1300);
 }
 
-function showTowerScreen() {
+function showTowerScreen(afterVictory = false) {
   clearStageScreen();
   const hero = ROSTER[tournament.hero || selected[0]];
   const opps = tournament.opponents;
   const r = tournament.active ? tournament.stage - 1 : 0;
+  towerView.querySelector('.tower-title').textContent = `${hero.name} против всех`;
   towerStack.textContent = '';
   towerStack.classList.toggle('is-tall', opps.length > 2);
   opps.forEach((oppId, idx) => {
     const opp = ROSTER[oppId];
     const rung = document.createElement('div');
-    rung.className = 'tower-rung' + (idx < r ? ' is-done' : idx === r ? ' is-next' : '');
-    rung.style.setProperty('--rung-delay', `${(opps.length - 1 - idx) * 140 + 80}ms`);
+    rung.className = 'tower-rung' + (idx < r - Number(afterVictory) ? ' is-done' : idx === r - Number(afterVictory) ? ' is-next' : '');
+    rung.dataset.stageIndex = idx;
 
-    const slot = document.createElement('div');
-    slot.className = 'tower-slot';
-    if (idx === r) {
-      const p1Img = document.createElement('img');
-      p1Img.width = 38;
-      p1Img.height = 38;
-      p1Img.className = 'tower-p1';
-      p1Img.src = hero.thumb;
-      p1Img.alt = hero.name;
-      slot.append(p1Img);
-    } else if (idx > r) {
-      const up = document.createElement('span');
-      up.className = 'tower-up';
-      up.setAttribute('aria-hidden', 'true');
-      up.textContent = '▲';
-      slot.append(up);
-    } else {
-      const done = document.createElement('span');
-      done.className = 'tower-done-mark';
-      done.setAttribute('aria-hidden', 'true');
-      done.textContent = '✓';
-      slot.append(done);
-    }
-
-    const oppBox = document.createElement('div');
-    oppBox.className = 'tower-opp';
     const oppImg = document.createElement('img');
     oppImg.width = 40;
     oppImg.height = 40;
@@ -1786,23 +1900,85 @@ function showTowerScreen() {
     oppImg.alt = '';
     const oppName = document.createElement('strong');
     oppName.textContent = opp.name;
-    oppBox.append(oppImg, oppName);
 
     const state = document.createElement('span');
     state.className = 'tower-state';
     const stageName = idx === opps.length - 1 ? 'Финал' : `Бой ${idx + 1}`;
-    state.textContent = idx < r ? '✓ Повержен' : idx === r ? `▶ ${stageName}` : stageName;
+    state.textContent = afterVictory && idx === r - 1 ? 'ПОБЕДА' : idx < r ? '✓ Повержен' : idx === r && !afterVictory ? `▶ ${stageName}` : stageName;
 
-    rung.append(slot, oppBox, state);
-    towerStack.append(rung);
+    const details = document.createElement('div');
+    details.className = 'tower-details';
+    details.append(oppName, state);
+    const number = document.createElement('span');
+    number.className = 'tower-number';
+    number.textContent = String(idx + 1).padStart(2, '0');
+    rung.append(oppImg, details, number);
+    towerStack.prepend(rung);
   });
   towerView.hidden = false;
   stageScreen.hidden = false;
+  stageScreen.classList.add('showing-tower');
+  const activeRung = towerStack.querySelector(`[data-stage-index="${r}"]`);
+  const previousRung = afterVictory ? activeRung?.nextElementSibling : activeRung;
+  if (activeRung && previousRung) {
+    const marker = document.createElement('img');
+    marker.className = 'tower-hero';
+    marker.src = hero.thumb;
+    marker.alt = `Игрок: ${hero.name}`;
+    towerStack.append(marker);
+    const startY = previousRung.offsetTop + previousRung.offsetHeight / 2;
+    const endY = activeRung.offsetTop + activeRung.offsetHeight / 2;
+    marker.style.top = `${startY}px`;
+    if (afterVictory) {
+      const step = startY - endY;
+      towerTimers.push(setTimeout(() => {
+        previousRung.classList.remove('is-next');
+        previousRung.classList.add('is-done');
+        marker.style.transform = `translateY(calc(-50% - ${step}px))`;
+      }, 350));
+      towerTimers.push(setTimeout(() => {
+        towerStack.style.transform = `translateY(${step}px)`;
+      }, 540));
+      towerTimers.push(setTimeout(() => {
+        activeRung.classList.add('is-next');
+        activeRung.querySelector('.tower-state').textContent = r === opps.length - 1 ? '▶ Финал' : `▶ Бой ${r + 1}`;
+        stageAdvance = showCountdown;
+      }, 1650));
+    } else {
+      const topRung = activeRung.previousElementSibling;
+      const step = topRung ? activeRung.offsetTop - topRung.offsetTop : activeRung.offsetHeight;
+      const status = activeRung.querySelector('.tower-state');
+      activeRung.classList.remove('is-next');
+      status.textContent = `Бой ${r + 1}`;
+      towerStack.style.transition = 'none';
+      marker.style.transition = 'none';
+      towerStack.style.transform = `translateY(${step}px)`;
+      marker.style.transform = `translateY(calc(-50% + ${step * 2}px))`;
+      marker.style.opacity = '0';
+      void towerStack.offsetWidth;
+      towerStack.style.transition = '';
+      marker.style.transition = '';
+      towerTimers.push(setTimeout(() => {
+        towerStack.style.transform = 'translateY(0px)';
+      }, 250));
+      towerTimers.push(setTimeout(() => {
+        marker.classList.add('is-entering');
+        marker.style.opacity = '1';
+        marker.style.transform = 'translateY(-50%)';
+      }, 1150));
+      towerTimers.push(setTimeout(() => {
+        marker.classList.remove('is-entering');
+        activeRung.classList.add('is-next');
+        status.textContent = r === opps.length - 1 ? '▶ Финал' : `▶ Бой ${r + 1}`;
+        stageAdvance = showCountdown;
+      }, 1850));
+    }
+  }
   syncMatchupText();
   audio.playCue(390, 560, 0.12);
   stageCueTimer = setTimeout(() => audio.playCue(540, 780, 0.13), 520);
-  stageAdvance = showVsSplash;
-  stageTimer = setTimeout(showVsSplash, 3200);
+  stageAdvance = null;
+  stageTimer = setTimeout(showCountdown, 7000);
 }
 
 stageScreen.addEventListener('click', () => stageAdvance?.());
@@ -1845,7 +2021,7 @@ backBtn.addEventListener('click', () => {
   overlayStep = 'fighter';
   modeScreen.hidden = false;
   syncMatchupText();
-  modeChoices[0].focus();
+  selectModeIdx(modeSel);
 });
 
 introStart.addEventListener('click', () => {
@@ -1853,7 +2029,7 @@ introStart.addEventListener('click', () => {
   introScreen.hidden = true;
   modeScreen.hidden = false;
   syncAccessibilityLocks();
-  modeChoices[0].focus();
+  selectModeIdx(modeSel);
 });
 
 function pickMode(nextMode) {
@@ -1874,6 +2050,13 @@ function pickMode(nextMode) {
 }
 
 for (const btn of modeChoices) {
+  btn.addEventListener('focus', () => {
+    modeSel = modeCards.indexOf(btn);
+    modeCards.forEach((card, index) => {
+      card.classList.toggle('selected', index === modeSel);
+      card.setAttribute('aria-pressed', String(index === modeSel));
+    });
+  });
   btn.addEventListener('click', () => pickMode(btn.dataset.modePick));
 }
 
