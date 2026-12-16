@@ -230,7 +230,7 @@ tbody tr.is-active { background: #263327 }
   .mk-name { font-size: 0.75rem }
   .mk-tag { font-size: 0.625rem; padding: 1px 4px }
   .loc-matchup { display: block; font-size: 0.75rem }
-  .loc-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; width: min(352px, 100%) }
+  .loc-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; width: min(352px, 100%) }
   .loc-card { width: auto; min-width: 0; min-height: 44px; padding: 3px; gap: 3px; border-radius: 0 }
   .loc-title { font-size: 0.75rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
   .loc-sub { display: none }
@@ -241,7 +241,6 @@ tbody tr.is-active { background: #263327 }
   .stage-divider { width: var(--divider-w); height: var(--divider-h); background: var(--accent); margin: 0 0 var(--step); border: 0 }
 .stage-kicker { font-size: 0.75rem }
   .tower-stack { gap: 4px }
-  .tower-stack.is-tall { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px }
   .tower-rung { grid-template-columns: 28px 1fr auto; gap: 6px; padding: 4px 8px; border-radius: 0 }
   .tower-slot, .tower-p1, .tower-opp img, .tower-up, .tower-done-mark { width: 26px; height: 26px; font-size: 0.6875rem }
   .tower-opp strong { font-size: 0.75rem }
@@ -318,7 +317,6 @@ tbody tr.is-active { background: #263327 }
   .mk-card { width: 68px; min-height: 68px; padding: 3px }
   .mk-card img { width: 44px; height: 44px }
   .tower-stack { gap: 4px }
-  .tower-stack.is-tall { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px }
   .tower-rung { padding: 3px 8px }
   .tower-slot, .tower-p1, .tower-opp img, .tower-up, .tower-done-mark { width: 28px; height: 28px; font-size: 0.6875rem }
 }
@@ -349,7 +347,7 @@ tbody tr.is-active { background: #263327 }
 #overlay.tournament-picker[hidden] { display: none }
 #overlay.tournament-picker #message { grid-area: title; text-align: left }
 #overlay.tournament-picker .picker { grid-area: fighters; justify-items: start }
-#overlay.tournament-picker .mk-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; width: 100% }
+#overlay.tournament-picker .mk-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; width: 100% }
 #overlay.tournament-picker .mk-card { width: 100%; padding: 5px; gap: 4px }
 #overlay.tournament-picker .mk-card img { width: 100%; height: auto; aspect-ratio: 1; object-fit: cover }
 #overlay.tournament-picker .mk-card.is-p1 .mk-name { background: var(--accent); color: var(--accent-ink); width: 100%; padding: 5px 2px }
@@ -363,4 +361,35 @@ tbody tr.is-active { background: #263327 }
   #overlay.tournament-picker .mk-grid { gap: 5px }
   #overlay.tournament-picker .overlay-actions { padding: 8px; gap: 6px }
   #overlay.tournament-picker .mk-name { font-size: 10px }
+}
+
+/* Keep all four choices and the start button in view on compact screens. */
+#overlay { container-type: inline-size; align-content: safe center }
+#overlay.tournament-picker .pick-bar { width: 100%; min-width: 0 }
+#overlay.tournament-picker .picker { min-width: 0 }
+#overlay.tournament-picker .mk-card { min-width: 0 }
+@container (max-width: 900px) {
+  .loc-grid { display: grid; width: 96cqw; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px }
+  .loc-card { width: 100%; min-width: 0; align-content: start; padding: 3px }
+  .loc-card img { height: auto }
+  .loc-title { white-space: normal; overflow-wrap: anywhere; font-size: clamp(10px, 2.2cqw, 13px) }
+  .loc-sub { display: none }
+}
+@container (max-width: 440px) {
+  .loc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .loc-card img { height: 48px }
+  .loc-matchup { display: none }
+  .mk-grid { gap: 4px }
+  .mk-card { width: min(81px, 23cqw); min-width: 0; padding: 2px }
+  .mk-name, .loc-title { font-size: 11px; letter-spacing: 0 }
+}
+@media (max-width: 720px), (max-height: 585px) {
+  #overlay.tournament-picker { grid-template-columns: 1fr; grid-template-areas: 'title' 'fighters' 'actions'; padding: 8px; gap: 6px }
+  #overlay.tournament-picker .overlay-actions { display: flex; padding: 0; gap: 6px; border: 0; align-items: center; flex-wrap: nowrap; background: none }
+  #overlay.tournament-picker .fighter-mode-label { display: none }
+  #overlay.tournament-picker #start { width: auto; flex: 1 }
+  #overlay.tournament-picker .mk-card { padding: 3px; min-height: 0 }
+  #overlay.tournament-picker .mk-card img { max-width: 76px }
+  #overlay.tournament-picker .mk-name { padding: 2px; font-size: 10px }
+  #overlay.tournament-picker .mk-card.is-p1 .mk-name { padding: 2px }
 }

@@ -408,8 +408,7 @@ function syncMatchupText(preserveMessage = false) {
   headerEl?.classList.toggle('on-map', onMap);
   arenaEl.classList.toggle('has-modal', !overlay.hidden || !stageScreen.hidden);
   const inArena = onMap && introScreen.hidden && modeScreen.hidden && overlay.hidden;
-  const onArenaAmbient = towerView.hidden && (!stageScreen.hidden || running || Boolean(ko));
-  audio.setAmbient(onArenaAmbient);
+  audio.setAmbient(inArena && towerView.hidden && vsView.hidden);
   if (exitFightBtn) exitFightBtn.hidden = !inArena;
   arenaEl.setAttribute('aria-label', onMap ? loc.name : 'Арена');
   if (headerTitle) {
@@ -991,9 +990,7 @@ function finishMatch(a, b, draw, leftWon) {
   if (draw) {
     audio.playCue(360, 300, 0.22);
   }
-  if (mode !== 'training') {
-    audio.playCrowdOutcome(!draw && leftWon, draw);
-  }
+
 
   if (mode === 'tournament') {
     if (draw) {
@@ -1158,6 +1155,7 @@ function update() {
     clearInputs();
     const draw = a.hp===b.hp;
     const leftWon = a.hp>b.hp;
+    audio.playCrowdOutcome(!draw && leftWon, draw);
     if (draw) {
       for (const f of fighters) {
         f.attack=0;
@@ -1886,7 +1884,7 @@ function showTowerScreen(afterVictory = false) {
   const r = tournament.active ? tournament.stage - 1 : 0;
   towerView.querySelector('.tower-title').textContent = `${hero.name} против всех`;
   towerStack.textContent = '';
-  towerStack.classList.toggle('is-tall', opps.length > 2);
+  towerStack.style.transform = 'translateY(0px)';
   opps.forEach((oppId, idx) => {
     const opp = ROSTER[oppId];
     const rung = document.createElement('div');
@@ -1926,8 +1924,14 @@ function showTowerScreen(afterVictory = false) {
     marker.src = hero.thumb;
     marker.alt = `Игрок: ${hero.name}`;
     towerStack.append(marker);
+    // Center the previous fight before the camera follows the next rung.
     const startY = previousRung.offsetTop + previousRung.offsetHeight / 2;
     const endY = activeRung.offsetTop + activeRung.offsetHeight / 2;
+    const origin = Math.min(0, towerStack.parentElement.clientHeight / 2 - startY);
+    towerStack.style.transition = 'none';
+    towerStack.style.transform = `translateY(${origin}px)`;
+    void towerStack.offsetHeight;
+    towerStack.style.transition = '';
     marker.style.top = `${startY}px`;
     if (afterVictory) {
       const step = startY - endY;
@@ -1937,7 +1941,7 @@ function showTowerScreen(afterVictory = false) {
         marker.style.transform = `translateY(calc(-50% - ${step}px))`;
       }, 350));
       towerTimers.push(setTimeout(() => {
-        towerStack.style.transform = `translateY(${step}px)`;
+        towerStack.style.transform = `translateY(${origin + step}px)`;
       }, 540));
       towerTimers.push(setTimeout(() => {
         activeRung.classList.add('is-next');
@@ -1952,14 +1956,14 @@ function showTowerScreen(afterVictory = false) {
       status.textContent = `Бой ${r + 1}`;
       towerStack.style.transition = 'none';
       marker.style.transition = 'none';
-      towerStack.style.transform = `translateY(${step}px)`;
+      towerStack.style.transform = `translateY(${origin + step}px)`;
       marker.style.transform = `translateY(calc(-50% + ${step * 2}px))`;
       marker.style.opacity = '0';
       void towerStack.offsetWidth;
       towerStack.style.transition = '';
       marker.style.transition = '';
       towerTimers.push(setTimeout(() => {
-        towerStack.style.transform = 'translateY(0px)';
+        towerStack.style.transform = `translateY(${origin}px)`;
       }, 250));
       towerTimers.push(setTimeout(() => {
         marker.classList.add('is-entering');
