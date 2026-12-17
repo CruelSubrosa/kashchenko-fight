@@ -3,6 +3,7 @@
 const {sprites, animations} = window.fightArt;
 if(!window.__errs) window.__errs = [];
 const audio = window.fightAudio;
+const online = window.fightOnline;
 const canvas = document.querySelector('canvas');
 const ctx = canvas.getContext('2d');
 const overlay = document.querySelector('#overlay');
@@ -48,6 +49,30 @@ function selectModeIdx(i) {
   });
   (modeCards[modeSel] || modeChoices[0]).focus();
 }
+const onlineLobby = document.getElementById('online-lobby');
+const onlineInvite = document.getElementById('online-invite');
+const onlineInviteText = document.getElementById('online-invite-text');
+const onlineInviteUrl = document.getElementById('online-invite-url');
+const onlineAccept = document.getElementById('online-accept');
+const onlineJoinInvite = document.getElementById('online-join-invite');
+const onlineRecopyLink = document.getElementById('online-recopy-link');
+const onlineDecline = document.getElementById('online-decline');
+const onlineCancel = document.getElementById('online-cancel');
+const onlineDot = document.getElementById('online-dot');
+const onlineStatus = document.getElementById('online-status');
+const onlineRetry = document.getElementById('online-retry');
+const onlineNick = document.getElementById('online-nick');
+const onlineToggle = document.getElementById('online-toggle');
+const onlineReady = document.getElementById('online-ready');
+const onlineCopyLink = document.getElementById('online-copy-link');
+const onlineHint = document.getElementById('online-hint');
+const onlineCount = document.getElementById('online-count');
+const onlinePlayers = document.getElementById('online-players');
+const onlineListWrap = onlineLobby?.querySelector('.online-list-wrap');
+const onlineSelectBar = document.getElementById('online-select-bar');
+const onlineSelectArena = document.getElementById('online-select-arena');
+const onlineSideLeft = document.getElementById('online-side-left');
+const onlineSideRight = document.getElementById('online-side-right');
 const telegram = window.Telegram?.WebApp;
 const STORAGE_KEY = 'kashchenko_standings_v1';
 const defaultGround = 603;
@@ -285,6 +310,104 @@ let countdownStep = -1;
 let countdownBase = 0;
 let stageAdvance = null;
 let fighters, ticks, chase, cooldown, sparks, running, ko;
+function readInitialInviteCode() {
+  const url = new URL(location.href);
+  const codes = url.searchParams.getAll('invite');
+  if (codes.length) {
+    url.searchParams.delete('invite');
+    try { history.replaceState(history.state, '', url.href); } catch {}
+    return codes.length === 1 ? online?.normalizeInviteCode(codes[0]) : '';
+  }
+  const param = telegram?.initDataUnsafe?.start_param;
+  return typeof param === 'string' && /^invite_/i.test(param)
+    ? online?.normalizeInviteCode(param.slice(7)) : '';
+}
+
+function buildInviteUrl(code) {
+  const url = new URL(location.href);
+  url.search = '';
+  url.hash = '';
+  url.searchParams.set('invite', code);
+  return url.toString();
+}
+
+async function copyText(text, isCurrent) {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {}
+  if (!isCurrent()) return false;
+  const previous = document.activeElement;
+  const ta = document.createElement('textarea');
+  try {
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.append(ta);
+    ta.select();
+    return document.execCommand('copy');
+  } catch {
+    return false;
+  } finally {
+    ta.remove();
+    previous?.focus({ preventScroll: true });
+  }
+}
+
+async function copyInviteLink(code) {
+  const isCurrent = () => onlineState.phase === 'invite_wait' && onlineState.inviteCode === code;
+  if (!code || !isCurrent()) return;
+  const copied = await copyText(buildInviteUrl(code), isCurrent);
+  if (!isCurrent()) return;
+  onlineHint.textContent = copied
+    ? 'Ссылка скопирована — отправь её сопернику'
+    : 'Скопируй ссылку вручную из поля выше';
+  if (!copied) onlineInviteUrl.focus();
+}
+
+let onlineState = online?.getState() || {
+  status:'idle', phase:'lobby', match:null, inviteCode:'', notice:'', error:'', nick:'', tag:'', looking:false, relayCount:null, peerCount:0, searchingPeers:[],
+};
+let remoteInput = { h:0, u:false, d:false, blk:false };
+let remotePending = null;
+let guestLastInputSig = '';
+let guestInputKeepalive = 0;
+let netFrame = 0;
+let netEvents = [];
+const INPUT_EXPIRY_MS = 400;
+const MATCH_TIMEOUT_MS = 8000;
+const MATCH_WARNING_MS = 1500;
+const SNAPSHOT_INTERVAL = 2;
+let lastPeerInputAt = 0;
+let lastSnapshotAt = 0;
+let hiddenSince = null;
+let guestBlend = null;
+
+function isOnlineSelect() {
+  return mode === 'online' && onlineState.phase === 'select' && Boolean(onlineState.match);
+}
+
+function isOnlineMatch() {
+  return mode === 'online' && onlineState.phase === 'fighting' && Boolean(onlineState.match);
+}
+
+function isOnlineHost() {
+  return isOnlineMatch() && onlineState.match.role === 'host';
+}
+
+function isOnlineGuest() {
+  return isOnlineMatch() && onlineState.match.role === 'guest';
+}
+
+function onlineSideNick(side) {
+  const m = onlineState.match;
+  if (!m) return side === 0 ? 'Игрок 1' : 'Игрок 2';
+  const selfSide = m.role === 'host' ? 0 : 1;
+  return side === selfSide ? (onlineState.nick || 'Ты') : (m.nick || 'Соперник');
+}
 const crowd = [
   // Centers and upper-body bounds in the original park background.
   {x:368, top:266, bottom:408, radius:47},
@@ -367,16 +490,31 @@ function syncAccessibilityLocks() {
 
 function syncModeUi() {
   const isTour = mode === 'tournament';
+  const isOnline = mode === 'online';
+  const isSelect = isOnlineSelect();
+  const isOnlineResult = isOnline && overlayStep === 'rematch';
   const isLoc = overlayStep === 'location';
   overlay.classList.toggle('tournament-picker', isTour && !tournament.active && overlayStep === 'fighter');
   if (!start.disabled) {
-    picker.hidden = isLoc || (isTour && (tournament.active || overlayStep === 'victory' || overlayStep === 'intermission' || overlayStep === 'continue'));
-    locPicker.hidden = isTour || !isLoc;
+    picker.hidden = (isOnline && !isSelect) || isLoc || (isTour && (tournament.active || overlayStep === 'victory' || overlayStep === 'intermission' || overlayStep === 'continue'));
+    locPicker.hidden = isOnline || isTour || !isLoc;
   }
-  backBtn.hidden = overlayStep === 'victory';
+  if (onlineLobby) onlineLobby.hidden = !isOnline || isSelect || isOnlineResult;
+  if (onlineSelectBar) onlineSelectBar.hidden = !isSelect;
+  start.hidden = isOnline && !isSelect && !isOnlineResult;
+  backBtn.hidden = overlayStep === 'victory' || isOnlineResult;
   const backSpan = backBtn.querySelector('span');
-  if (backSpan) backSpan.textContent = (!isTour && (overlayStep === 'fighter' || overlayStep === 'rematch')) ? 'Режимы' : 'Назад';
-  if (isTour) {
+  if (backSpan) {
+    backSpan.textContent = isSelect ? 'Отмена'
+      : isOnline && onlineState.phase !== 'lobby' ? 'Назад'
+      : (!isTour && (isOnline || overlayStep === 'fighter' || overlayStep === 'rematch')) ? 'Режимы'
+      : 'Назад';
+  }
+  if (isSelect) {
+    start.textContent = onlineState.match.selfReady ? 'ОТМЕНИТЬ ГОТОВНОСТЬ' : 'ГОТОВО';
+  } else if (isOnlineResult) {
+    start.textContent = 'В КОМНАТУ';
+  } else if (isTour) {
     const opps = tournament.active ? tournament.opponents : getOpponents(selected[0]);
     const r = tournament.active ? tournament.stage - 1 : 0;
     selected[1] = opps[r] || selected[1];
@@ -395,25 +533,42 @@ function syncModeUi() {
   }
   for (const card of mkGrid.querySelectorAll('.mk-card')) {
     const id = card.dataset.fighter;
-    const isP1 = selected[0] === id;
-    const isCpu = mode !== 'tournament' && selected[1] === id;
+    const isP1 = isSelect ? onlineState.match.selfFighter === id : selected[0] === id;
+    const isOpp = !isSelect && mode !== 'tournament' && selected[1] === id;
     card.classList.toggle('is-p1', isP1);
-    card.classList.toggle('is-cpu', isCpu);
+    card.classList.toggle('is-cpu', isOpp);
     card.setAttribute('aria-pressed', String(isP1));
     const tags = card.querySelector('.mk-tags');
     tags.textContent = '';
     if (isP1) {
       const t = document.createElement('span');
       t.className = 'mk-tag mk-tag-p1';
-      t.textContent = 'ИГРОК';
+      t.textContent = isSelect ? 'ТЫ' : 'ИГРОК';
       tags.append(t);
     }
-    if (isCpu) {
+    if (isOpp) {
       const tc = document.createElement('span');
       tc.className = 'mk-tag mk-tag-cpu';
       tc.textContent = 'КОМПЬЮТЕР';
       tags.append(tc);
     }
+  }
+  if (isSelect && onlineSelectBar) {
+    const m = onlineState.match;
+    const arenaName = Object.hasOwn(LOCATIONS, m.arena) ? LOCATIONS[m.arena].name : '—';
+    onlineSelectArena.textContent = `Арена: ${arenaName} (случайно)`;
+    const leftIsSelf = m.role === 'host';
+    const leftReady = leftIsSelf ? m.selfReady : m.peerReady;
+    const rightReady = leftIsSelf ? m.peerReady : m.selfReady;
+    const fillSide = (el, nickText, fighterText, isReady) => {
+      el.classList.toggle('is-ready', isReady);
+      el.querySelector('.online-side-nick').textContent = nickText;
+      el.querySelector('.online-side-fighter').textContent = fighterText;
+      el.querySelector('.online-side-state').textContent = isReady ? 'Готов ✓' : 'Выбирает…';
+    };
+    const selfName = Object.hasOwn(ROSTER, m.selfFighter) ? ROSTER[m.selfFighter].name : '—';
+    fillSide(onlineSideLeft, onlineSideNick(0), leftIsSelf ? selfName : '???', leftReady);
+    fillSide(onlineSideRight, onlineSideNick(1), leftIsSelf ? '???' : selfName, rightReady);
   }
 }
 
@@ -432,7 +587,11 @@ function syncMatchupText(preserveMessage = false) {
     headerTitle.textContent = onMap ? (loc.headerTitle || loc.name) : '';
     headerTitle.hidden = !onMap;
   }
-  if (mode === 'tournament') {
+  if (mode === 'online') {
+    matchup.textContent = onlineState.match
+      ? `Онлайн · ${onlineSideNick(0)} · ${onlineSideNick(1)}`
+      : 'Онлайн · Комната';
+  } else if (mode === 'tournament') {
     matchup.textContent = onMap
       ? `Турнир · ${a.name} · ${b.name}`
       : `Турнир · ${a.name}`;
@@ -445,7 +604,9 @@ function syncMatchupText(preserveMessage = false) {
     ? `Турнир: ${a.name} против всех`
     : `${a.name} против ${b.genitive}`;
   if (!preserveMessage) {
-    if (overlayStep === 'location') {
+    if (mode === 'online') {
+      message.textContent = isOnlineSelect() ? 'ВЫБЕРИ БОЙЦА' : 'ОНЛАЙН-КОМНАТА';
+    } else if (overlayStep === 'location') {
       message.textContent = 'ВЫБЕРИ АРЕНУ';
     } else if (!running && !tournament.active) {
       message.textContent = mode === 'tournament'
@@ -501,7 +662,7 @@ function renderStandings(statusText) {
 }
 
 function recordMatchResult(leftId, rightId, leftHp, rightHp, tournamentWinnerId) {
-  if (mode === 'training') return;
+  if (mode === 'training' || mode === 'online') return;
   const mirror = leftId === rightId;
   if (leftHp === rightHp) {
     standings[leftId].fights++;
@@ -551,8 +712,16 @@ function fighter(name, x, facing) {
 
 function reset() {
   fighters = [fighter(selected[0],410,1), fighter(selected[1],870,-1)];
-  fighters[1].cpu = true;
+  fighters[1].cpu = mode !== 'online';
   fighters[1].ai = {last:0, repeats:0, seenAt:-100, nextAct:0, follow:false, blocked:false, hit:false, counter:false};
+  remoteInput = { h:0, u:false, d:false, blk:false };
+  remotePending = null;
+  guestLastInputSig = '';
+  guestInputKeepalive = 0;
+  netFrame = 0;
+  netEvents = [];
+  lastPeerInputAt = lastSnapshotAt = Date.now();
+  guestBlend = null;
   ticks = 0;
   chase = -1;
   cooldown = 0;
@@ -587,17 +756,34 @@ function frameAt(frames, time, loop) {
   return frames.at(-1);
 }
 
-function resolveAttack(f, limb) {
-  const forward = (Number(held('ArrowRight')) - Number(held('ArrowLeft'))) === f.facing;
+function localInputState() {
+  return {
+    h: Number(held('ArrowRight')) - Number(held('ArrowLeft')),
+    u: held('ArrowUp'),
+    d: held('ArrowDown'),
+    blk: held('Space'),
+  };
+}
+
+function resolveAttackFromState(f, limb, inp) {
+  const forward = (inp.h || 0) === f.facing;
   if (limb === 'lp') return forward ? 230 : 200;
   if (limb === 'rp') return 220;
   if (limb === 'lk') return 250;
   if (limb === 'rk') {
-    const jumping = f.y < 0 || f.vy < 0 || (held('ArrowUp') && !held('ArrowDown'));
+    const jumping = f.y < 0 || f.vy < 0 || (inp.u && !inp.d);
     if (f.name === 'flint' && jumping) return AIR_KICK;
-    return held('ArrowDown') ? 250 : 260;
+    return inp.d ? 250 : 260;
   }
   return 200;
+}
+
+function consumeAttack(f, queued, input) {
+  if (!queued || queued.until < ticks) return null;
+  const action = resolveAttackFromState(f, queued.limb, input);
+  attack(f, action);
+  // A missed air kick must not turn into a ground kick on landing.
+  return f.attack === action || action === AIR_KICK ? null : queued;
 }
 
 function attack(f, action) {
@@ -608,7 +794,8 @@ function attack(f, action) {
     if (f.dash || f.airKickAt !== null) return;
     // Both keys may arrive before the first simulation step on touch or keyboard.
     if (!f.y && !f.vy) {
-      if (!held('ArrowUp') || held('ArrowDown')) return;
+      const inp = (mode === 'online' && f === fighters[1]) ? remoteInput : localInputState();
+      if (!inp.u || inp.d) return;
       f.vy = ROSTER[f.name].jump;
     }
     f.airKickAt = f.action === 50 ? f.time : 0;
@@ -623,18 +810,24 @@ function attack(f, action) {
   f.block = false;
   f.crouch = false;
   move(f, resolved);
-  audio.playSwing(resolved === 220 || resolved === 230 || resolved === 260 || resolved === 270);
+  const heavy = resolved === 220 || resolved === 230 || resolved === 260 || resolved === 270;
+  audio.playSwing(heavy);
+  if (isOnlineHost()) netEvents.push({ e:'swing', heavy });
+}
+
+function inputFromState(f, inp) {
+  const spec = ROSTER[f.name];
+  const horizontal = inp.h || 0;
+  f.block = Boolean(inp.blk) || horizontal === -f.facing;
+  f.crouch = Boolean(inp.d) && !f.y;
+  if (inp.u && !f.y && !f.crouch) f.vy = spec.jump;
+  if (!f.crouch) f.x += horizontal * (f.block ? spec.blockSpeed : spec.speed);
+  return f.y ? 50 : f.block && (inp.blk || f.crouch) ? (f.crouch ? 131 : 121) :
+    f.crouch ? 11 : horizontal ? (f.block ? 21 : 20) : 0;
 }
 
 function inputPlayer(f) {
-  const spec = ROSTER[f.name];
-  const horizontal = Number(held('ArrowRight')) - Number(held('ArrowLeft'));
-  f.block = held('Space') || horizontal === -f.facing;
-  f.crouch = held('ArrowDown') && !f.y;
-  if (held('ArrowUp') && !f.y && !f.crouch) f.vy = spec.jump;
-  if (!f.crouch) f.x += horizontal * (f.block ? spec.blockSpeed : spec.speed);
-  return f.y ? 50 : f.block && (held('Space') || f.crouch) ? (f.crouch ? 131 : 121) :
-    f.crouch ? 11 : horizontal ? (f.block ? 21 : 20) : 0;
+  return inputFromState(f, localInputState());
 }
 
 // Observe even during stun and recovery. Predict from previous attacks only,
@@ -807,7 +1000,9 @@ function advance(f, enemy, cpu) {
     const duration = framesFor(f.name,f.attack).reduce((sum,frame)=>sum+Math.max(1,frame.time),0);
     if (f.attack === 230 && f.time < LUNGE_FRAMES) f.x += f.facing * LUNGE_STEP;
     if (f.attack === AIR_KICK) {
-      const direction = Number(held('ArrowRight')) - Number(held('ArrowLeft'));
+      const direction = (mode === 'online' && f === fighters[1])
+        ? (remoteInput.h || 0)
+        : (Number(held('ArrowRight')) - Number(held('ArrowLeft')));
       const spec = ROSTER[f.name];
       f.x += direction * (direction === -f.facing ? spec.blockSpeed : spec.speed);
     }
@@ -830,7 +1025,7 @@ function advance(f, enemy, cpu) {
       move(f, f.dash.back ? 21 : 20);
     }
   } else {
-    const next = cpu ? inputCpu(f,enemy) : inputPlayer(f);
+    const next = cpu ? inputCpu(f,enemy) : (mode === 'online' && f === fighters[1] ? inputFromState(f, remoteInput) : inputPlayer(f));
     if (!f.attack && !f.dash) move(f,next);
   }
   f.time++;
@@ -872,9 +1067,9 @@ function hitBox(f) {
     top:g+f.y+(top+frame.y)*artScale*heightScale, bottom:g+f.y+(bottom+frame.y)*artScale*heightScale};
 }
 
-function drawDebugBoxes() {
+function drawDebugBoxes(poses) {
   ctx.save();
-  for (const f of fighters) {
+  for (const f of poses) {
     const hb = hurtBox(f);
     ctx.strokeStyle = f.crouch ? '#4aa8ff' : '#45e575';
     ctx.lineWidth = 2.5;
@@ -935,12 +1130,14 @@ function strike(f, victim, box, action) {
       cooldown = ticks+720;
       f.series=0;
       audio.playChase();
+      if (isOnlineHost()) netEvents.push({ e:'chase' });
     }
   }
   const hitX = (Math.max(box.left, hb.left) + Math.min(box.right, hb.right)) / 2;
   const hitY = (Math.max(box.top, hb.top) + Math.min(box.bottom, hb.bottom)) / 2;
   sparks.push({x:hitX,y:hitY,age:0,blocked});
   audio.playHit(hitDamage >= 90, blocked);
+  if (isOnlineHost()) netEvents.push({ e:'hit', x:Math.round(hitX), y:Math.round(hitY), heavy:hitDamage >= 90, blocked });
   hitstop = !victim.hp ? 9 : blocked ? 4 : (hitDamage >= 90 ? 7 : 4);
 }
 
@@ -1042,6 +1239,10 @@ function endTournamentSession() {
 }
 
 function exitArenaToMenu() {
+  if (mode === 'online') {
+    online.abortMatch('');
+    return;
+  }
   clearStageScreen();
   clearInputs();
   running = false;
@@ -1058,10 +1259,13 @@ function exitArenaToMenu() {
 }
 
 function finishMatch(a, b, draw, leftWon) {
+  if (isOnlineHost()) {
+    if (netEvents.length) sendHostSnapshot(true);
+    online.sendNet({ k:'end', ticks, draw, leftWon, leftHp:a.hp, rightHp:b.hp });
+  }
   if (draw) {
     audio.playCue(360, 300, 0.22);
   }
-
 
   if (mode === 'tournament') {
     if (draw) {
@@ -1087,9 +1291,14 @@ function finishMatch(a, b, draw, leftWon) {
   } else {
     recordMatchResult(a.name, b.name, a.hp, b.hp, null);
     overlayStep = 'rematch';
+    if (isOnlineMatch()) online.markFinished();
     syncModeUi();
     if (draw) {
       message.textContent = 'Ничья';
+    } else if (mode === 'online' && onlineState.match) {
+      const winNick = onlineSideNick(leftWon ? 0 : 1);
+      const winFighter = ROSTER[(leftWon ? a : b).name].name;
+      message.textContent = `Победил ${winNick} (${winFighter})`;
     } else {
       const winner = ROSTER[(leftWon ? a : b).name].name;
       message.textContent = a.name === b.name ? `${winner} (${leftWon ? 'слева' : 'справа'}) победил` : `${winner} победил`;
@@ -1097,6 +1306,7 @@ function finishMatch(a, b, draw, leftWon) {
   }
   overlay.hidden=false;
   syncMatchupText(true);
+  if (mode === 'online') start.focus();
 }
 
 function updateKo() {
@@ -1123,12 +1333,14 @@ function updateKo() {
         ko.vx *= .45;
         move(loser, 5150);
         audio.playHit(false, true);
+        if (isOnlineHost()) netEvents.push({ e:'koBounce' });
       } else {
         loser.vy = 0;
         ko.vx = 0;
         ko.landed = true;
         move(winner, 180);
         audio.playCue(leftWon ? 620 : 280, leftWon ? 880 : 160, 0.22);
+        if (isOnlineHost()) netEvents.push({ e:'koLand', leftWon });
       }
     }
     loser.time++;
@@ -1179,8 +1391,8 @@ function update() {
   }
   const [a,b]=fighters;
   advance(a,b,false);
-  if (mode !== 'training') observeCpu(b,a);
-  advance(b,a,true);
+  if (mode !== 'training' && mode !== 'online') observeCpu(b,a);
+  advance(b,a,mode !== 'online');
   const gap = Math.abs(a.x-b.x);
   const minGap = bodyMetrics(a).push + bodyMetrics(b).push;
   if (gap < minGap && Math.abs(a.y-b.y)<95) {
@@ -1227,7 +1439,11 @@ function update() {
     clearInputs();
     const draw = a.hp===b.hp;
     const leftWon = a.hp>b.hp;
-    audio.playCrowdOutcome(!draw && leftWon, draw);
+    const localWon = mode === 'online' && onlineState.match
+      ? (onlineState.match.role === 'host' ? leftWon : !leftWon)
+      : leftWon;
+    audio.playCrowdOutcome(!draw && localWon, draw);
+    if (isOnlineHost()) netEvents.push({ e:'crowd', leftWon, draw });
     if (draw) {
       for (const f of fighters) {
         f.attack=0;
@@ -1270,6 +1486,7 @@ function update() {
       bounced: !fly,
       layTicks: 0,
     };
+    if (isOnlineHost()) syncAccessibilityLocks();
   }
 }
 
@@ -1572,6 +1789,13 @@ function drawClock() {
   ctx.textBaseline = 'middle';
   ctx.fillStyle = CREAM;
   ctx.fillText(mode === 'training' ? '∞' : String(remaining), 640, cy + ch / 2 + 2);
+  if (isOnlineMatch() && (running || isOnlineGuest()) && peerSilenceMs() >= MATCH_WARNING_MS) {
+    ctx.fillStyle = DARK;
+    ctx.fillRect(390, 125, 500, 48);
+    ctx.fillStyle = CREAM;
+    ctx.font = '700 24px "Montserrat", system-ui, sans-serif';
+    ctx.fillText('Ожидаем связь с соперником…', 640, 149);
+  }
   ctx.restore();
 }
 
@@ -1732,7 +1956,8 @@ function draw(now) {
     }
   }
   const g = currentGround();
-  for(const f of fighters) {
+  const poses = renderPoses(now);
+  for(const f of poses) {
     const air = Math.max(.45, 1 + f.y / 320);
     const walkAir = (!reducedMotion.matches && f.walkBlend) ? 1 - Math.abs(Math.sin(f.walkPhase || 0)) * 0.05 * f.walkBlend : 1;
     const rx = (f.action === 5150 ? 210 : 114) * bodyScale * air * walkAir;
@@ -1745,7 +1970,7 @@ function draw(now) {
     ctx.fill();
     ctx.restore();
   }
-  fighters.forEach(drawFighter);
+  poses.forEach(drawFighter);
   for(const spark of sparks) {
     const size=20+spark.age*4;
     ctx.strokeStyle=spark.blocked?'#a1c8ff':'#ffce79';
@@ -1758,7 +1983,7 @@ function draw(now) {
       ctx.stroke();
     }
   }
-  if (showHitboxes && (running || ko) && stageScreen.hidden) drawDebugBoxes();
+  if (showHitboxes && (running || ko) && stageScreen.hidden) drawDebugBoxes(poses);
   ctx.restore();
 
   if ((running || ko) && overlay.hidden && stageScreen.hidden && introScreen.hidden && modeScreen.hidden) {
@@ -1768,16 +1993,147 @@ function draw(now) {
   }
 }
 
+// Smooth only the rendered positions. Health, animation and clocks always come from the host.
+function renderPoses(now) {
+  if (!guestBlend || !isOnlineGuest()) return fighters;
+  const t = Math.max(0, (now - guestBlend.start) / (SNAPSHOT_INTERVAL * 1000 / 60));
+  if (t >= 1) return fighters;
+  return fighters.map((f, index) => {
+    const from = guestBlend.from[index];
+    return { ...f, x: from.x + (f.x - from.x) * t, y: from.y + (f.y - from.y) * t };
+  });
+}
+
+function packFighter(f) {
+  return {
+    x: Math.round(f.x * 10) / 10,
+    y: Math.round(f.y * 10) / 10,
+    vy: Math.round(f.vy * 100) / 100,
+    f: f.facing,
+    hp: f.hp,
+    a: f.action,
+    pa: f.previousAction || 0,
+    t: f.time,
+    atk: f.attack,
+    connected: f.connected,
+    st: f.stun,
+    blk: f.block ? 1 : 0,
+    cr: f.crouch ? 1 : 0,
+    d: f.dash ? f.dash.dir * f.dash.ticks : 0,
+    wp: Math.round(f.walkPhase * 100) / 100,
+    wb: Math.round(f.walkBlend * 100) / 100,
+    wd: f.walkDir,
+  };
+}
+
+const inRange = (v, min, max) => Number.isFinite(v) && v >= min && v <= max;
+const intInRange = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
+const isDirection = v => v === -1 || v === 1;
+const isBit = v => v === 0 || v === 1;
+
+function validFighterState(s, index) {
+  const fighter = fighters[index];
+  const [minX, maxX] = currentBounds();
+  const hasAction = code => Number.isInteger(code) && Object.hasOwn(animations[fighter.name], code);
+  return s && inRange(s.x, minX, maxX) && inRange(s.y, -720, 0) && inRange(s.vy, -50, 50)
+    && isDirection(s.f) && intInRange(s.hp, 0, fighter.maxHp)
+    && hasAction(s.a) && hasAction(s.pa) && intInRange(s.t, 0, 4000)
+    && (s.atk === 0 || (s.atk === s.a && Object.hasOwn(damage, s.atk)))
+    && typeof s.connected === 'boolean' && intInRange(s.st, 0, 13)
+    && isBit(s.blk) && isBit(s.cr) && intInRange(s.d, -14, 14)
+    && inRange(s.wp, 0, 10000) && inRange(s.wb, 0, 1) && isDirection(s.wd);
+}
+
+function validNetEvent(event) {
+  switch (event?.e) {
+    case 'swing': return typeof event.heavy === 'boolean';
+    case 'hit':
+      return typeof event.heavy === 'boolean' && typeof event.blocked === 'boolean'
+        && inRange(event.x, -1280, 2560) && inRange(event.y, -720, 720);
+    case 'chase':
+    case 'koBounce': return true;
+    case 'koLand': return typeof event.leftWon === 'boolean';
+    case 'crowd': return typeof event.leftWon === 'boolean' && typeof event.draw === 'boolean';
+    default: return false;
+  }
+}
+
+function validSnapshot(msg) {
+  if (!intInRange(msg.ticks, ticks, 3600) || !intInRange(msg.hitstop, 0, 9)
+      || !intInRange(msg.chase, -1, msg.ticks)
+      || !Array.isArray(msg.f) || msg.f.length !== 2
+      || !validFighterState(msg.f[0], 0) || !validFighterState(msg.f[1], 1)) return false;
+  if (msg.ev !== null && !(Array.isArray(msg.ev) && msg.ev.length <= 8 && msg.ev.every(validNetEvent))) return false;
+  const [left, right] = msg.f;
+  const ended = msg.ticks === 3600 || left.hp === 0 || right.hp === 0;
+  const state = msg.ko;
+  if (state === null) return !ko && (!ended || left.hp === right.hp);
+  return state && ended && state.leftWon === (left.hp > right.hp)
+    && left.hp !== right.hp && typeof state.landed === 'boolean'
+    && typeof state.bounced === 'boolean' && intInRange(state.layTicks, 0, 120);
+}
+
+function validResult(msg) {
+  return intInRange(msg.ticks, ticks, 3600)
+    && (msg.ticks === 3600 || msg.leftHp === 0 || msg.rightHp === 0)
+    && intInRange(msg.leftHp, 0, fighters[0].maxHp)
+    && intInRange(msg.rightHp, 0, fighters[1].maxHp)
+    && msg.draw === (msg.leftHp === msg.rightHp)
+    && msg.leftWon === (msg.leftHp > msg.rightHp);
+}
+
+function applyFighterState(f, s) {
+  f.x = s.x; f.y = s.y; f.vy = s.vy; f.facing = s.f;
+  f.hp = s.hp; f.action = s.a; f.previousAction = s.pa || 0; f.time = s.t; f.attack = s.atk;
+  f.connected = s.connected;
+  f.stun = s.st; f.block = Boolean(s.blk); f.crouch = Boolean(s.cr);
+  const dir = Math.sign(s.d);
+  f.dash = dir ? { dir, ticks: Math.abs(s.d), back: dir !== s.f } : null;
+  f.walkPhase = s.wp; f.walkBlend = s.wb; f.walkDir = s.wd;
+}
+
+function sendHostSnapshot(force = false) {
+  if (!isOnlineHost() || !fighters) return;
+  if (!force && netEvents.length === 0 && ++netFrame % SNAPSHOT_INTERVAL !== 0) return;
+  const ev = netEvents.length ? netEvents.splice(0) : null;
+  online?.sendNet({
+    k: 'st',
+    ticks,
+    hitstop,
+    chase,
+    ko: ko ? { leftWon: ko.leftWon, landed: ko.landed, bounced: ko.bounced, layTicks: ko.layTicks } : null,
+    f: [packFighter(fighters[0]), packFighter(fighters[1])],
+    ev,
+  });
+}
+
+function sendGuestInput(force = false) {
+  if (!isOnlineGuest() || !running) return;
+  const inp = localInputState();
+  const sig = `${inp.h}|${inp.u?1:0}|${inp.d?1:0}|${inp.blk?1:0}`;
+  guestInputKeepalive++;
+  if (!force && sig === guestLastInputSig && guestInputKeepalive < 4) return;
+  guestLastInputSig = sig;
+  guestInputKeepalive = 0;
+  online?.sendNet({ k: 'inp', h: inp.h, u: inp.u, d: inp.d, blk: inp.blk });
+}
+
+function triggerDashDir(f, dir) {
+  if (!f || !running || f.attack || f.stun || f.landingLag || f.y || f.crouch || f.dash) return;
+  const back = dir !== f.facing;
+  f.dash = { dir, ticks: back ? 13 : 14, back };
+  if (back) f.vy = -3.6;
+}
+
 function tryDash(f, code) {
   if (!f || !running) return;
   const isLeft = code === 'ArrowLeft';
   if (!isLeft && code !== 'ArrowRight') return;
   const lastTap = isLeft ? lastLeftTap : lastRightTap;
-  if (ticks - lastTap <= 16 && !f.attack && !f.stun && !f.landingLag && !f.y && !f.crouch && !f.dash) {
+  if (ticks - lastTap <= 16) {
     const dir = isLeft ? -1 : 1;
-    const back = dir !== f.facing;
-    f.dash = { dir, ticks: back ? 13 : 14, back };
-    if (back) f.vy = -3.6;
+    if (isOnlineGuest()) online?.sendNet({ k: 'dash', dir });
+    else triggerDashDir(f, dir);
   }
   if (isLeft) lastLeftTap = ticks;
   else lastRightTap = ticks;
@@ -1811,10 +2167,10 @@ addEventListener('keydown', event => {
   }
   if (!stageScreen.hidden && (event.code === 'Space' || event.code === 'Enter')) {
     event.preventDefault();
-    stageAdvance?.();
+    if (mode !== 'online') stageAdvance?.();
     return;
   }
-  if (event.code === 'Escape' && !overlay.hidden && overlayStep === 'location') {
+  if (event.code === 'Escape' && !overlay.hidden && (overlayStep === 'location' || mode === 'online')) {
     event.preventDefault();
     backBtn.click();
     return;
@@ -1831,20 +2187,62 @@ addEventListener('keydown', event => {
   if (!running || !controls.has(event.code)) return;
   event.preventDefault();
   keys.add(event.code);
-  if (!event.repeat && limbKeys[event.code]) pending={limb:limbKeys[event.code],until:ticks+10};
-  if (!event.repeat) tryDash(fighters[0], event.code);
+  if (isOnlineGuest()) sendGuestInput(true);
+  if (!event.repeat && limbKeys[event.code]) {
+    if (isOnlineGuest()) online?.sendNet({ k: 'atk', limb: limbKeys[event.code] });
+    else pending = { limb: limbKeys[event.code], until: ticks + 10 };
+  }
+  if (!event.repeat) tryDash(isOnlineGuest() ? fighters[1] : fighters[0], event.code);
 });
-addEventListener('keyup',event => keys.delete(event.code));
-function clearInputs() {
+addEventListener('keyup',event => {
+  keys.delete(event.code);
+  if (isOnlineGuest()) sendGuestInput(true);
+});
+function clearInputs(localOnly = false) {
   keys.clear();
   pointers.clear();
   pending=null;
   lastLeftTap = -99;
   lastRightTap = -99;
-  if (fighters) for (const f of fighters) f.dash = null;
+  if (!localOnly) {
+    if (fighters) for (const f of fighters) f.dash = null;
+    remotePending = null;
+    remoteInput = { h:0, u:false, d:false, blk:false };
+  }
   document.querySelectorAll('.held').forEach(button=>button.classList.remove('held'));
+  if (isOnlineGuest() && running) sendGuestInput(true);
 }
-addEventListener('blur',clearInputs);
+addEventListener('blur', () => clearInputs(isOnlineMatch()));
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    hiddenSince = Date.now();
+    clearInputs(isOnlineMatch());
+  } else {
+    checkMatchConnection();
+    hiddenSince = null;
+  }
+});
+
+function peerSilenceMs() {
+  return Date.now() - (isOnlineGuest() ? lastSnapshotAt : lastPeerInputAt);
+}
+
+function checkMatchConnection() {
+  if (!isOnlineMatch()) return;
+  if (hiddenSince !== null && Date.now() - hiddenSince >= MATCH_TIMEOUT_MS) {
+    online.abortMatch('Бой прерван из-за долгого отсутствия');
+    return;
+  }
+  // The host receives no input before GO or during KO.
+  if (isOnlineHost() && !running) return;
+  const silence = peerSilenceMs();
+  if (silence >= MATCH_TIMEOUT_MS) {
+    online.abortMatch('Связь с соперником потеряна');
+  } else if (isOnlineHost() && silence >= INPUT_EXPIRY_MS) {
+    remotePending = null;
+    remoteInput = { h:0, u:false, d:false, blk:false };
+  }
+}
 for(const button of document.querySelectorAll('[data-key]')) {
   const code=button.dataset.key;
   button.addEventListener('pointerdown',event=>{
@@ -1852,12 +2250,17 @@ for(const button of document.querySelectorAll('[data-key]')) {
     button.setPointerCapture(event.pointerId);
     button.classList.add('held');
     pointers.set(event.pointerId,code);
-    if(limbKeys[code]) pending={limb:limbKeys[code],until:ticks+10};
-    tryDash(fighters[0], code);
+    if (isOnlineGuest()) sendGuestInput(true);
+    if(limbKeys[code]) {
+      if (isOnlineGuest()) online?.sendNet({ k: 'atk', limb: limbKeys[code] });
+      else pending={limb:limbKeys[code],until:ticks+10};
+    }
+    tryDash(isOnlineGuest() ? fighters[1] : fighters[0], code);
   });
   const release=event=>{
     pointers.delete(event.pointerId);
     if (!held(code)) button.classList.remove('held');
+    if (isOnlineGuest()) sendGuestInput(true);
   };
   for (const event of ['pointerup','pointercancel','lostpointercapture']) button.addEventListener(event,release);
 }
@@ -1866,6 +2269,7 @@ let last=0;
 let remainder=0;
 function loop(now) {
   try {
+    checkMatchConnection();
     remainder+=Math.min(now-(last||now),70);
     last=now;
     while(remainder>=1000/60) {
@@ -1873,24 +2277,33 @@ function loop(now) {
       try {
         if (document.hidden) continue;
         tickTournamentOverlay();
+        if (isOnlineGuest()) {
+          if (running || ko) {
+            sparks = sparks.filter(spark => ++spark.age < 13);
+            if (running) sendGuestInput();
+            updateCamera();
+          }
+          continue;
+        }
         if (hitstop > 0) {
           hitstop--;
           sparks = sparks.filter(spark => ++spark.age < 13);
           updateCamera();
+          sendHostSnapshot();
           continue;
         }
-        if (ko) { updateKo(); continue; }
+        if (ko) {
+          updateKo();
+          sendHostSnapshot();
+          continue;
+        }
         if(!running) continue;
-        if (pending) {
-          if(pending.until<ticks) pending=null;
-          else {
-            const f=fighters[0];
-            const action=resolveAttack(f,pending.limb);
-            attack(f,action);
-            if(f.attack===action || action===AIR_KICK) pending=null;
-          }
+        if (pending) pending = consumeAttack(fighters[0], pending, localInputState());
+        if (isOnlineHost() && remotePending) {
+          remotePending = consumeAttack(fighters[1], remotePending, remoteInput);
         }
         update();
+        sendHostSnapshot(!running);
       } catch(e) { if(window.__errs)window.__errs.push(String(e.stack||e)); }
     }
     tickCountdown(now);
@@ -1937,6 +2350,9 @@ function tickCountdown(now) {
   const elapsed = Math.max(0, now - countdownBase);
   const raw = Math.floor(elapsed / COUNTDOWN_STEP_MS);
   if (raw >= 3) {
+    // The guest waits for GO or the first valid host snapshot.
+    if (isOnlineGuest()) return;
+    if (isOnlineHost()) online?.sendGo();
     beginMatch();
     return;
   }
@@ -1983,12 +2399,14 @@ function showVsSplash() {
   vsRight.querySelector('.vs-name').textContent = rightSpec.name.toUpperCase();
   vsSub.textContent = mode === 'tournament'
     ? `Этап ${tournament.stage} / ${tournament.opponents.length}`
-    : mode === 'training' ? 'Тренировка · груша не отвечает' : 'Свободный бой';
+    : mode === 'online'
+      ? `${onlineSideNick(0)} vs ${onlineSideNick(1)} · ${LOCATIONS[selectedLocation].name}`
+      : mode === 'training' ? 'Тренировка · груша не отвечает' : 'Свободный бой';
   vsView.hidden = false;
   stageScreen.hidden = false;
   syncMatchupText();
   audio.playCue(520, 780, 0.14);
-  stageAdvance = showCountdown;
+  stageAdvance = mode === 'online' ? null : showCountdown;
   stageTimer = setTimeout(showCountdown, 1300);
 }
 
@@ -2130,6 +2548,34 @@ for (const ev of ['pointerdown', 'keydown']) {
 backBtn.addEventListener('click', () => {
   clearInputs();
   if (mode === 'tournament') { endTournamentSession(); return; }
+  if (mode === 'online') {
+    if (overlayStep === 'rematch') {
+      overlayStep = 'fighter';
+      online?.finishMatchToLobby();
+      syncModeUi();
+      syncMatchupText();
+      return;
+    }
+    if (isOnlineSelect()) {
+      online?.abortMatch('');
+      return;
+    }
+    if (onlineState.phase === 'incoming') {
+      onlineDecline.click();
+      return;
+    }
+    if (onlineState.phase === 'outgoing' || onlineState.phase.startsWith('invite_')) {
+      onlineCancel.click();
+      return;
+    }
+    online?.leave();
+    overlay.hidden = true;
+    overlayStep = 'fighter';
+    modeScreen.hidden = false;
+    syncMatchupText();
+    selectModeIdx(modeSel);
+    return;
+  }
   if (overlayStep === 'location') {
     overlayStep = 'fighter';
     syncModeUi();
@@ -2151,7 +2597,380 @@ introStart.addEventListener('click', () => {
   selectModeIdx(modeSel);
 });
 
+function renderOnlineLobby(state) {
+  const prev = onlineState;
+  onlineState = state;
+  if (!onlineLobby) return;
+  const phaseChanged = state.phase !== prev.phase;
+  if (phaseChanged || state.status === 'idle') {
+    clearTimeout(nickSyncTimer);
+    nickSyncTimer = 0;
+    onlineHint.textContent = '';
+  }
+  if (state.phase === 'fighting' || state.phase === 'finished') return;
+  if (state.phase === 'select') {
+    if (phaseChanged || prev.match?.selfFighter !== state.match.selfFighter ||
+        prev.match?.selfReady !== state.match.selfReady || prev.match?.peerReady !== state.match.peerReady) {
+      syncModeUi();
+    }
+    return;
+  }
+  onlineDot.className = 'online-dot' + (state.status !== 'idle' ? ` is-${state.status}` : '');
+  const relays = typeof state.relayCount === 'number' ? `релеев: ${state.relayCount} · ` : '';
+  const statusText = state.status === 'error' ? state.error
+    : state.status === 'connecting' ? 'Подключение к P2P-сети…'
+    : state.status === 'connected' ? `P2P-комната · ${relays}пиров: ${state.peerCount}`
+    : 'Отключено';
+  if (onlineStatus.textContent !== statusText) onlineStatus.textContent = statusText;
+  onlineRetry.hidden = state.status !== 'error';
+  if (state.phase !== 'invite_nick' && !nickSyncTimer &&
+      (document.activeElement !== onlineNick || phaseChanged) && onlineNick.value !== state.nick) {
+    onlineNick.value = state.nick;
+  }
+  onlineReady.checked = state.looking;
+  onlineReady.disabled = state.phase !== 'lobby';
+  if (state.notice && state.notice !== prev.notice) onlineHint.textContent = state.notice;
+
+  const isIncoming = state.phase === 'incoming' && Boolean(state.match);
+  const isOutgoing = state.phase === 'outgoing' && Boolean(state.match);
+  const isInviteWait = state.phase === 'invite_wait';
+  const isInviteNick = state.phase === 'invite_nick';
+  const isInviteJoin = state.phase === 'invite_join';
+  const isInvitePhase = isInviteWait || isInviteNick || isInviteJoin;
+
+  onlineLobby.classList.toggle('is-invite-mode', isInvitePhase);
+  if (onlineListWrap) onlineListWrap.hidden = isInvitePhase;
+  if (onlineToggle) onlineToggle.hidden = isInvitePhase;
+  onlineCopyLink.hidden = isInvitePhase;
+  onlineCopyLink.disabled = state.phase !== 'lobby';
+  onlineNick.readOnly = state.phase !== 'lobby' && !isInviteNick;
+
+  onlineInvite.hidden = !isIncoming && !isOutgoing && !isInvitePhase;
+  const inviteUrl = isInviteWait && state.inviteCode ? buildInviteUrl(state.inviteCode) : '';
+  if (onlineInviteUrl) {
+    onlineInviteUrl.hidden = !inviteUrl;
+    if (onlineInviteUrl.value !== inviteUrl) onlineInviteUrl.value = inviteUrl;
+  }
+  if (onlineJoinInvite) onlineJoinInvite.hidden = !isInviteNick;
+  if (onlineRecopyLink) onlineRecopyLink.hidden = !isInviteWait;
+  onlineAccept.hidden = onlineDecline.hidden = !isIncoming;
+  onlineCancel.hidden = !isOutgoing && !isInvitePhase;
+  if (phaseChanged) {
+    onlineInviteText.textContent = isIncoming ? `Игрок ${state.match.nick} #${state.match.tag} предложил вам бой`
+      : isOutgoing ? `Ожидаем ответ от ${state.match.nick} #${state.match.tag}…`
+      : isInviteWait ? 'Приглашение создано — ждём соперника по ссылке…'
+      : isInviteNick ? 'Тебя пригласили на бой — введи ник, чтобы войти'
+      : isInviteJoin ? 'Подключаемся к бою по приглашению…' : '';
+  }
+
+  if (!isInvitePhase) renderOnlinePlayers(state);
+  if (mode === 'online' && !running && !ko && stageScreen.hidden && phaseChanged) {
+    syncModeUi();
+    syncMatchupText(overlayStep === 'rematch');
+  }
+  if (phaseChanged && state.status !== 'idle') {
+    // Let synchronous match events finish restoring the overlay before moving focus.
+    queueMicrotask(() => {
+      if (mode !== 'online' || onlineState.phase !== state.phase || overlay.hidden) return;
+      if (isIncoming) onlineAccept.focus();
+      else if (isInviteWait) onlineInviteUrl.focus();
+      else if (isOutgoing || isInviteJoin) onlineCancel.focus();
+      else if (isInviteNick || !state.nick) onlineNick.focus();
+      else onlineReady.focus();
+    });
+  }
+}
+
+let playerListKey = '';
+function renderOnlinePlayers(state) {
+  const canChallenge = state.phase === 'lobby' && state.status === 'connected';
+  const key = state.looking ? JSON.stringify([canChallenge, state.nick, state.tag, state.searchingPeers]) : 'off';
+  if (key === playerListKey) return;
+  playerListKey = key;
+  const focusedPeer = document.activeElement?.dataset?.peerId;
+  onlinePlayers.textContent = '';
+  if (!state.looking) {
+    onlineCount.textContent = '0';
+    const empty = document.createElement('li');
+    empty.className = 'online-empty';
+    empty.textContent = 'Поставь галочку «Ищу бой», чтобы увидеть других игроков и появиться в списке';
+    onlinePlayers.append(empty);
+  } else {
+    onlineCount.textContent = String(1 + state.searchingPeers.length);
+    const buildName = (name, tag) => {
+      const span = document.createElement('span');
+      span.className = 'online-player-name';
+      span.append(document.createTextNode(name));
+      if (tag) {
+        const idSpan = document.createElement('span');
+        idSpan.className = 'online-player-id';
+        idSpan.textContent = ` #${tag}`;
+        span.append(idSpan);
+      }
+      return span;
+    };
+
+    const selfLi = document.createElement('li');
+    selfLi.className = 'online-player is-self';
+    const selfBadge = document.createElement('span');
+    selfBadge.className = 'online-player-badge';
+    selfBadge.textContent = 'ТЫ';
+    selfLi.append(buildName(state.nick, state.tag), selfBadge);
+    onlinePlayers.append(selfLi);
+
+    for (const peer of state.searchingPeers) {
+      const li = document.createElement('li');
+      li.className = 'online-player is-peer';
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'online-player-btn';
+      btn.dataset.peerId = peer.id;
+      btn.disabled = !canChallenge;
+      btn.title = `Предложить бой ${peer.nick}`;
+      const badgeEl = document.createElement('span');
+      badgeEl.className = 'online-player-badge';
+      badgeEl.textContent = 'ВЫЗВАТЬ';
+      btn.append(buildName(peer.nick, peer.tag), badgeEl);
+      btn.addEventListener('click', () => {
+        if (nickSyncTimer) commitOnlineNick();
+        if (!onlineState.nick) {
+          onlineNick.focus();
+          return;
+        }
+        onlineHint.textContent = '';
+        online.challenge(peer.id, selected[0] || 'urban');
+      });
+      li.append(btn);
+      onlinePlayers.append(li);
+    }
+    if (!state.searchingPeers.length) {
+      const empty = document.createElement('li');
+      empty.className = 'online-empty';
+      empty.textContent = 'Пока больше никого в поиске — ждём других игроков в комнате…';
+      onlinePlayers.append(empty);
+    }
+  }
+
+  if (focusedPeer && canChallenge) {
+    const buttons = onlinePlayers.querySelectorAll('button');
+    const target = Array.from(buttons).find(btn => btn.dataset.peerId === focusedPeer);
+    (target || onlineReady).focus({ preventScroll: true });
+  }
+}
+
+let nickSyncTimer = 0;
+function commitOnlineNick() {
+  clearTimeout(nickSyncTimer);
+  nickSyncTimer = 0;
+  if (onlineState.phase === 'lobby') online.setProfile({ nick: onlineNick.value });
+}
+
+if (online && onlineLobby) {
+  online.configure({ fighters: Object.keys(ROSTER), arenas: Object.keys(LOCATIONS) });
+  online.subscribe(renderOnlineLobby);
+  online.onEvent(evt => {
+    if (mode !== 'online') return;
+    if (evt.type === 'incoming') {
+      audio.playCue(520, 760, 0.14);
+    } else if (evt.type === 'enter_select' && evt.match) {
+      if (!Object.hasOwn(LOCATIONS, evt.match.arena) || !Object.hasOwn(ROSTER, evt.match.selfFighter)) {
+        online.abortMatch('Неизвестный боец или арена');
+        return;
+      }
+      selectedLocation = evt.match.arena;
+      const selfPick = evt.match.selfFighter;
+      if (evt.match.role === 'host') selected[0] = selfPick;
+      else selected[1] = selfPick;
+      audio.setLocation(selectedLocation);
+      overlayStep = 'fighter';
+      overlay.hidden = false;
+      syncModeUi();
+      syncMatchupText();
+      mkGrid.querySelector('.mk-card.is-p1')?.focus();
+    } else if (evt.type === 'start') {
+      if (!Object.hasOwn(ROSTER, evt.hostFighter) || !Object.hasOwn(ROSTER, evt.guestFighter)
+          || !Object.hasOwn(LOCATIONS, evt.arena)) {
+        online.abortMatch('Некорректные данные боя');
+        return;
+      }
+      selected[0] = evt.hostFighter;
+      selected[1] = evt.guestFighter;
+      selectedLocation = evt.arena;
+      hiddenSince = document.hidden ? Date.now() : null;
+      audio.setLocation(selectedLocation);
+      clearStageScreen();
+      clearInputs();
+      reset();
+      overlay.hidden = true;
+      overlayStep = 'fighter';
+      showVsSplash();
+    } else if (evt.type === 'go') {
+      if (isOnlineGuest() && !running && !ko && overlay.hidden) {
+        beginMatch();
+      }
+    } else if (evt.type === 'aborted') {
+      clearStageScreen();
+      clearInputs();
+      running = false;
+      ko = null;
+      hitstop = 0;
+      overlayStep = 'fighter';
+      overlay.hidden = false;
+      reset();
+      syncModeUi();
+      syncMatchupText();
+      if (evt.notice) onlineHint.textContent = evt.notice;
+    }
+  });
+  online.onNet(msg => {
+    if (!msg || typeof msg !== 'object' || !isOnlineMatch()) return;
+    if (isOnlineHost()) {
+      if (!running) return;
+      if (msg.k === 'inp') {
+        if (!(msg.h === 0 || isDirection(msg.h)) || typeof msg.u !== 'boolean'
+            || typeof msg.d !== 'boolean' || typeof msg.blk !== 'boolean') return;
+        lastPeerInputAt = Date.now();
+        remoteInput = { h: msg.h, u: msg.u, d: msg.d, blk: msg.blk };
+      } else if (msg.k === 'atk' && Object.values(limbKeys).includes(msg.limb)) {
+        remotePending = { limb: msg.limb, until: ticks + 10 };
+      } else if (msg.k === 'dash' && isDirection(msg.dir)) {
+        triggerDashDir(fighters[1], msg.dir);
+      }
+    } else if (isOnlineGuest()) {
+      if (msg.k === 'st' && validSnapshot(msg)) {
+        if (!running && !ko && overlay.hidden && !stageScreen.hidden) beginMatch();
+        const now = performance.now();
+        guestBlend = msg.hitstop || peerSilenceMs() >= INPUT_EXPIRY_MS ? null : {
+          start: now,
+          from: renderPoses(now).map(({ x, y }) => ({ x, y })),
+        };
+        lastSnapshotAt = Date.now();
+        ticks = msg.ticks;
+        hitstop = msg.hitstop;
+        chase = msg.chase;
+        applyFighterState(fighters[0], msg.f[0]);
+        applyFighterState(fighters[1], msg.f[1]);
+        if (msg.ko) {
+          const winner = msg.ko.leftWon ? fighters[0] : fighters[1];
+          const loser = msg.ko.leftWon ? fighters[1] : fighters[0];
+          ko = { winner, loser, leftWon: msg.ko.leftWon, vx: 0, landed: msg.ko.landed, bounced: msg.ko.bounced, layTicks: msg.ko.layTicks };
+          if (running) {
+            running = false;
+            clearInputs();
+            syncAccessibilityLocks();
+          }
+        }
+        if (Array.isArray(msg.ev)) {
+          for (const e of msg.ev) {
+            if (e.e === 'swing') audio.playSwing(Boolean(e.heavy));
+            else if (e.e === 'hit') {
+              sparks.push({ x: e.x, y: e.y, age: 0, blocked: Boolean(e.blocked) });
+              audio.playHit(Boolean(e.heavy), Boolean(e.blocked));
+            } else if (e.e === 'chase') audio.playChase();
+            else if (e.e === 'koBounce') audio.playHit(false, true);
+            else if (e.e === 'koLand') audio.playCue(e.leftWon ? 620 : 280, e.leftWon ? 880 : 160, 0.22);
+            else if (e.e === 'crowd') audio.playCrowdOutcome(!e.draw && !e.leftWon, Boolean(e.draw));
+          }
+        }
+      } else if (msg.k === 'end' && validResult(msg)) {
+        clearStageScreen();
+        running = false;
+        ko = null;
+        hitstop = 0;
+        ticks = msg.ticks;
+        fighters[0].hp = msg.leftHp;
+        fighters[1].hp = msg.rightHp;
+        clearInputs();
+        finishMatch(fighters[0], fighters[1], msg.draw, msg.leftWon);
+      }
+    }
+  });
+  onlineAccept?.addEventListener('click', () => {
+    unlockAudio();
+    onlineHint.textContent = '';
+    online.acceptChallenge(Object.keys(LOCATIONS), selected[1] || 'brick');
+  });
+  onlineDecline?.addEventListener('click', () => {
+    onlineHint.textContent = '';
+    online.declineChallenge();
+  });
+  onlineCancel?.addEventListener('click', () => {
+    onlineHint.textContent = '';
+    if (onlineState.phase === 'outgoing') online.cancelChallenge();
+    else online.cancelInvite();
+  });
+  onlineCopyLink?.addEventListener('click', () => {
+    if (onlineState.phase !== 'lobby') return;
+    if (!onlineNick.value.trim()) {
+      onlineHint.textContent = 'Сначала введи ник';
+      onlineNick.focus();
+      return;
+    }
+    commitOnlineNick();
+    const code = online.createInvite(Object.keys(LOCATIONS), selected[0] || 'urban');
+    copyInviteLink(code);
+  });
+  onlineRecopyLink?.addEventListener('click', () => copyInviteLink(onlineState.inviteCode));
+  onlineInviteUrl?.addEventListener('focus', () => onlineInviteUrl.select());
+  onlineInviteUrl?.addEventListener('click', () => onlineInviteUrl.select());
+  onlineJoinInvite?.addEventListener('click', () => {
+    unlockAudio();
+    const trimmed = onlineNick.value.replace(/\s+/g, ' ').trim().slice(0, 24);
+    if (!trimmed) {
+      onlineHint.textContent = 'Сначала введи ник';
+      onlineNick.focus();
+      return;
+    }
+    onlineHint.textContent = '';
+    online.confirmInviteNick(trimmed);
+  });
+  onlineNick.addEventListener('input', () => {
+    clearTimeout(nickSyncTimer);
+    const trimmed = onlineNick.value.replace(/\s+/g, ' ').trim().slice(0, 24);
+    if (trimmed) onlineHint.textContent = '';
+    else if (onlineReady.checked) onlineHint.textContent = 'Введи ник, чтобы искать бой';
+    if (onlineState.phase !== 'lobby') return;
+    nickSyncTimer = setTimeout(commitOnlineNick, 220);
+  });
+  onlineNick.addEventListener('blur', event => {
+    // A profile update can rebuild the list before the pending click is delivered.
+    if (nickSyncTimer && !onlinePlayers.contains(event.relatedTarget)) commitOnlineNick();
+  });
+  onlineNick.addEventListener('keydown', event => {
+    if ((event.key !== 'Enter' && event.code !== 'Enter') || event.isComposing || onlineNick.readOnly) return;
+    event.preventDefault();
+    if (onlineState.phase === 'invite_nick') {
+      onlineJoinInvite?.click();
+      return;
+    }
+    const trimmed = onlineNick.value.replace(/\s+/g, ' ').trim().slice(0, 24);
+    if (!trimmed) {
+      onlineHint.textContent = 'Сначала введи ник';
+      return;
+    }
+    onlineHint.textContent = '';
+    clearTimeout(nickSyncTimer);
+    nickSyncTimer = 0;
+    online.setProfile({ nick: trimmed, looking: true });
+  });
+  onlineReady.addEventListener('change', () => {
+    const trimmed = onlineNick.value.replace(/\s+/g, ' ').trim().slice(0, 24);
+    if (onlineReady.checked && !trimmed) {
+      onlineReady.checked = false;
+      onlineHint.textContent = 'Сначала введи ник';
+      onlineNick.focus();
+      return;
+    }
+    clearTimeout(nickSyncTimer);
+    nickSyncTimer = 0;
+    onlineHint.textContent = '';
+    online.setProfile({ nick: trimmed, looking: onlineReady.checked });
+  });
+  onlineRetry.addEventListener('click', () => online.reconnect());
+}
+
 function pickMode(nextMode) {
+  if (mode === 'online' && nextMode !== 'online') online?.leave();
   mode = nextMode;
   if (mode === 'tournament') resetTournamentSession();
   else tournament.active = false;
@@ -2165,6 +2984,13 @@ function pickMode(nextMode) {
   syncMatchupText();
   reset();
   telegram?.expand();
+  if (mode === 'online') {
+    if (onlineHint) onlineHint.textContent = '';
+    online?.enter();
+    if (onlineNick && !onlineNick.value.trim()) onlineNick.focus();
+    else onlineReady?.focus();
+    return;
+  }
   mkGrid.querySelector('.mk-card')?.focus();
 }
 
@@ -2183,6 +3009,17 @@ start.addEventListener('click',()=>{
   unlockAudio();
   telegram?.expand();
   clearInputs();
+  if (isOnlineSelect()) {
+    online?.setPick(onlineState.match.selfFighter, !onlineState.match.selfReady);
+    return;
+  }
+  if (mode === 'online' && overlayStep === 'rematch') {
+    overlayStep = 'fighter';
+    online?.finishMatchToLobby();
+    syncModeUi();
+    syncMatchupText();
+    return;
+  }
   if (overlayStep === 'rematch') { overlayStep = 'fighter'; reset(); overlay.hidden = true; showVsSplash(); return; }
   if (overlayStep === 'intermission') { advanceTournamentStage(); return; }
   if (overlayStep === 'continue') { restartCurrentStage(); return; }
@@ -2261,6 +3098,13 @@ function buildPicker() {
 
     card.append(tags, img, name);
     card.addEventListener('click', () => {
+      if (isOnlineSelect()) {
+        online?.setPick(id, false);
+        const side = onlineState.match.role === 'host' ? 0 : 1;
+        selected[side] = id;
+        syncModeUi();
+        return;
+      }
       if (mode === 'tournament' && tournament.active) return;
       if (overlayStep === 'rematch') overlayStep = 'fighter';
       selected[0] = id;
@@ -2315,7 +3159,19 @@ Promise.all(Object.values(sprites).map(sprite=>new Promise((resolve,reject)=>{
   picker.hidden=false;
   introStart.disabled = false;
   introStart.textContent = 'СТАРТ';
-  for (const btn of modeChoices) btn.disabled = false;
+  for (const btn of modeChoices) btn.disabled = btn.dataset.modePick === 'online' && !online;
+  const code = readInitialInviteCode();
+  if (code && online) {
+    introScreen.hidden = true;
+    modeScreen.hidden = true;
+    mode = 'online';
+    modeSel = modeCards.findIndex(btn => btn.dataset.modePick === 'online');
+    tournament.active = false;
+    overlayStep = 'fighter';
+    overlay.hidden = false;
+    online.joinInvite(code, selected[1] || 'brick');
+    telegram?.expand();
+  }
   syncModeUi();
   syncMatchupText();
   telegram?.ready();
