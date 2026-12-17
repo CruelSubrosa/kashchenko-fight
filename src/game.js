@@ -68,12 +68,12 @@ const damage = {200:57, 220:117, 230:91, 250:53, 260:100, 270:90};
 const ROSTER = {
   flint: {
     name:'Патлач', genitive:'Патлача', maxHp:1000, speed:6, blockSpeed:3.7, jump:-14.8,
-    thumb:'assets/characters/flint/flint-9000-2.png', rebound:false, cpu:'rushdown', cpuActions:[220,220,200,250,260],
+    thumb:'assets/characters/flint/flint-9000-2.png', rebound:false, cpu:'rushdown', cpuActions:[200,220,250,260],
     body:{ halfW:78, standH:405, crouchH:255, push:72 },
   },
   brick: {
     name:'Озон', genitive:'Озона', maxHp:1000, speed:5.8, blockSpeed:3.5, jump:-14.2,
-    thumb:'assets/characters/brick/brick-9000-2.png', rebound:true, cpu:'turtle', cpuActions:[220,220,200,250,260],
+    thumb:'assets/characters/brick/brick-9000-2.png', rebound:true, cpu:'turtle', cpuActions:[200,220,250],
     body:{ halfW:88, standH:412, crouchH:260, push:80 },
   },
   urban: {
@@ -84,36 +84,52 @@ const ROSTER = {
   },
   maslo: {
     name:'Маслач', genitive:'Маслача', maxHp:1000, speed:6, blockSpeed:3.7, jump:-13.8,
-    thumb:'assets/characters/maslo/maslo-9000-2.png', rebound:false, cpu:'rushdown', cpuActions:[220,220,200,250,260],
+    thumb:'assets/characters/maslo/maslo-9000-2.png', rebound:false, cpu:'brawler', cpuActions:[200,220,250,260],
     body:{ halfW:70, standH:440, crouchH:280, push:66 },
   },
 };
 const CPU_PROFILES = {
-  rushdown: { chainW:30, zone:{ close:{step:14,jab:16,mid:15,low:10,super:8,jump:7,back:0,block:18},
-                                  mid:{step:16,jab:11,mid:13,low:8,super:12,jump:11,back:2,block:14},
-                                  far:{step:22,jab:5,mid:9,low:4,super:14,jump:8,back:0,block:9} }, drift:'in' },
-  turtle:   { chainW:10, zone:{ close:{step:4,jab:8,mid:10,low:6,super:2,jump:3,back:16,block:30},
-                                  mid:{step:10,jab:12,mid:12,low:8,super:4,jump:5,back:8,block:24},
-                                  far:{step:18,jab:6,mid:9,low:5,super:4,jump:4,back:6,block:14} }, drift:'out' },
-  trickster:{ chainW:34, zone:{ close:{step:10,jab:12,mid:10,low:12,super:6,jump:16,back:6,block:16},
-                                  mid:{step:12,jab:9,mid:11,low:12,super:9,jump:16,back:8,block:12},
-                                  far:{step:16,jab:5,mid:8,low:9,super:10,jump:12,back:10,block:10} }, drift:'mix' },
-  zoner:    { chainW:14, zone:{ close:{step:3,jab:6,mid:8,low:5,super:2,jump:4,back:22,block:22},
-                                  mid:{step:8,jab:10,mid:10,low:7,super:5,jump:9,back:14,block:16},
-                                  far:{step:20,jab:9,mid:11,low:6,super:6,jump:6,back:4,block:12} }, drift:'out' },
-};
-const CPU_CHAINS = {
-  rushdown:[[200,220],[220,250,'m:230|200'],[250,220,220]],
-  turtle:[[121,'m:220|200'],[150,200],[200,200]],
-  trickster:[['m:250|260',220,'m:50|11'],[200,'m:220|250'],[50,250,'m:220|200']],
-  zoner:[[200,220],[220,'m:200|250']],
+  rushdown:  { pace:1,    spacing:145, guard:0,    follow:.66, cadence:0,  retreat:false, jumpIn:true,  weights:{200:4,220:5,230:5,250:3,260:2} },
+  brawler:   { pace:1,    spacing:120, guard:-.07, follow:.80, cadence:-2, retreat:false, jumpIn:true,  weights:{200:3,220:5,230:7,250:5,260:3} },
+  turtle:    { pace:.72,  spacing:210, guard:.12,  follow:.30, cadence:0,  retreat:true,  jumpIn:false, weights:{200:6,220:3,230:3,250:2,260:2} },
+  trickster: { pace:.88,  spacing:190, guard:.04,  follow:.50, cadence:0,  retreat:true,  jumpIn:true,  weights:{200:3,220:3,230:4,250:5,260:4} },
 };
 function cpuTier(){ return (mode==='tournament' && tournament.active) ? Math.min(2, tournament.stage-1) : 1; }
 function cpuCfg(){ return TOURNAMENT.ai[cpuTier()] || TOURNAMENT.ai[1]; }
-function cpuReactFrames(){ const c=cpuCfg().react; return c[0]+Math.floor(Math.random()*(c[1]-c[0]+1)); }
-function cpuWeighted(cands, bias){ const pool=[]; for (const k of Object.keys(cands)){ const w=(cands[k]||0)+(bias[k]||0); if (w>0) pool.push([k,w]); } if (!pool.length) return null; let t=0; for (const p of pool) t+=p[1]; let r=Math.random()*t; for (const p of pool){ r-=p[1]; if (r<0) return p[0]; } return pool[0][0]; }
-function cpuClassify(code){ return code===50 ? 'jump' : (code===250||code===260) ? 'kick' : (code===200) ? 'jab' : 'other'; }
-function cpuSpamBoost(f, cfg, bias){ if (!f._rep) return; const t = f._lastCode ? cpuClassify(f._lastCode) : null; if (t === 'kick') { f.wantLowBlock = 16; bias.crouch = (bias.crouch || 0) + 40; } if (t === 'jump'){ bias.mid = (bias.mid || 0) + 30; bias.super = (bias.super || 0) + 10; } if (t === 'jab') bias.block = (bias.block || 0) + 14; }
+
+const LUNGE_FRAMES = 14;
+const LUNGE_STEP = 8;
+
+// Read startup, active frames and reach from the same data used by hitBox().
+function cpuMoveData(name, code) {
+  let duration = 0, startup = Infinity, end = 0, reach = 0, depth = -Infinity, height = 0;
+  const scaleY = artScale * (ROSTER[name].heightScale ?? 1);
+  for (const frame of animations[name][code]) {
+    const start = duration;
+    duration += Math.max(1, frame.time);
+    if (!frame.box) continue;
+    startup = Math.min(startup, start);
+    end = duration;
+    reach = Math.max(reach, (frame.x + frame.box[2]) * artScale);
+    depth = Math.max(depth, (frame.y + frame.box[3]) * scaleY);
+    height = Math.max(height, -(frame.y + frame.box[1]) * scaleY);
+  }
+  return {code, startup, end, duration, reach, depth, height};
+}
+
+const CPU_MOVES = {};
+const CPU_MIN_REACH = {};
+for (const name of Object.keys(ROSTER)) {
+  CPU_MOVES[name] = {};
+  for (const code of [200,220,230,250,260]) {
+    if (animations[name][code]) CPU_MOVES[name][code] = cpuMoveData(name, code);
+  }
+  const reaches = ROSTER[name].cpuActions
+    .filter(code => code !== 230 && CPU_MOVES[name][code])
+    .map(code => CPU_MOVES[name][code].reach);
+  CPU_MIN_REACH[name] = Math.min(...reaches);
+}
+
 const LOCATIONS = {
   park: {
     name:'Кащенко',
@@ -178,9 +194,9 @@ const TOURNAMENT = {
   stages: 3,
   locationOrder: ['park', 'peno', 'ozon', 'arena'],
   ai: [
-    { react:[18,25], err:0.45, chain:2, spam:5, cadence:16, blockPct:30 },
-    { react:[12,16], err:0.25, chain:3, spam:4, cadence:12, blockPct:40 },
-    { react:[7,10], err:0.08, chain:4, spam:2, cadence:9, blockPct:48 },
+    { react:[11,16], guard:.36, predict:.64, repeats:3, cadence:17, counter:.60, follow:.65 },
+    { react:[8,12],  guard:.52, predict:.80, repeats:2, cadence:12, counter:.78, follow:.85 },
+    { react:[5,9],   guard:.64, predict:.88, repeats:2, cadence:8,  counter:.90, follow:1 },
   ],
   continueSeconds: 10,
   intermissionSeconds: 3,
@@ -527,13 +543,14 @@ function fighter(name, x, facing) {
   const spec = ROSTER[name];
   return {name, x, facing, hp:spec.maxHp, maxHp:spec.maxHp, y:0, vy:0, action:0, time:0,
     attack:0, connected:false, stun:0, knock:0, block:false, crouch:false, dash:null, rebound:0, series:0, lastHit:-200,
-    energy:0, mem:[], react:0, breathe:0, chain:[], chainIdx:0, _cd:Math.floor(Math.random()*7), _pa:0, _rep:0, _lastCode:0, wantLowBlock:0, cpu:false,
+    energy:0, cpu:false,
     prevX:x, walkPhase:0, walkBlend:0, walkDir:1};
 }
 
 function reset() {
   fighters = [fighter(selected[0],410,1), fighter(selected[1],870,-1)];
   fighters[1].cpu = true;
+  fighters[1].ai = {last:0, repeats:0, seenAt:-100, nextAct:0, follow:false, blocked:false, hit:false, counter:false};
   ticks = 0;
   chase = -1;
   cooldown = 0;
@@ -587,6 +604,7 @@ function attack(f, action) {
   f.dash = null;
   f.attack = resolved;
   f.connected = false;
+  if (f.cpu && f.ai) f.ai.hit = false;
   f.block = false;
   f.crouch = false;
   move(f, resolved);
@@ -604,132 +622,131 @@ function inputPlayer(f) {
     f.crouch ? 11 : horizontal ? (f.block ? 21 : 20) : 0;
 }
 
-function inputCpu(f, enemy) {
-  if (mode === 'training') { f.block = false; f.crouch = false; return 0; }
-  const spec = ROSTER[f.name];
-  const prof = CPU_PROFILES[spec.cpu] || CPU_PROFILES.rushdown;
+// Observe even during stun and recovery. Predict from previous attacks only,
+// so changing moves can catch the bot guarding against the wrong attack.
+function observeCpu(f, enemy) {
+  if (!enemy.attack || enemy.time !== 1) return;
+  const ai = f.ai;
   const cfg = cpuCfg();
-  const bias = {};
-  const d = Math.abs(f.x - enemy.x);
-  const zone = d < 155 ? 'close' : d < 250 ? 'mid' : 'far';
-
-  // --- 3. reaction buffer: bot "notices" enemy attack start only after N frames
-  if (enemy.attack > 0 && !f._rn) { f._rn = 1; f.react = cpuReactFrames(); }
-  if (!enemy.attack) { f._rn = 0; f.react = 0; }
-  if (f.react > 0) f.react--;
-  const reacting = enemy.attack > 0 && f.react > 0;
-
-  // --- 5. spam memory: count each new attack start (consecutive same move repeats)
-  if (enemy.attack > 0) {
-    if (!f._pa) { // first frame of this attack burst
-      f._rep = (f._lastCode === enemy.attack) ? (f._rep || 0) + 1 : 1;
-      f._lastCode = enemy.attack;
-    }
-  }
-  if (!enemy.attack) f._pa = 0; else f._pa = 1;
-
-  // --- 7. breathing: short neutral pauses
-  if (f.breathe > 0) { f.breathe--; cpuFootwork(f, prof, d); return 0; }
-
-  // --- 6. HP / energy tactics & spam adaptation (needed before guard decision)
-  const botLow = f.hp < f.maxHp * 0.35;
-  const youLow = enemy.hp < enemy.maxHp * 0.3;
-  if (botLow) { if (prof === CPU_PROFILES.turtle) { bias.block = 20; bias.back = 18; } else if (prof === CPU_PROFILES.zoner) { bias.back = 18; bias.jump = 8; } else { bias.step = 16; bias.super = 10; } }
-  if (youLow) { bias.jab = 12; bias.mid = 14; bias.step = 10; }
-  if (f.energy >= 60) bias.super = (bias.super || 0) + 22;
-  if (f._rep >= cfg.spam) { cpuSpamBoost(f, cfg, bias); }
-  const pick = prof.zone[zone];
-
-  // --- 2+3. delayed, error-prone block decision
-  f.block = false; f.crouch = false;
-  const turtleUp = prof === CPU_PROFILES.turtle;
-  if (enemy.attack > 0 && d < 245 && !reacting && !f.attack) {
-    const want = Math.random() * 100 < (prof.zone[zone].block || 18) * (f.hp < f.maxHp * 0.35 ? (turtleUp ? 1.9 : prof === CPU_PROFILES.zoner ? 1.2 : 1) : 1);
-    if (want && Math.random() >= cfg.err) {
-      f.block = true;
-      const low = enemy.attack === 250 || enemy.attack === 260 || f.wantLowBlock > 0;
-      const crouchBoost = f.wantLowBlock > 0 || (bias.crouch || 0) > 0;
-      f.crouch = crouchBoost ? (Math.random() < 0.9) : (low ? (Math.random() < 0.74) : (Math.random() < 0.26));
-      // error: misread high/low switch
-      if (low && Math.random() < cfg.err) f.crouch = false;
-      f.block = f.crouch ? true : f.block;
-      if (f.crouch) return 121;
-      return 150;
-    }
-  }
-  if (f.wantLowBlock > 0) f.wantLowBlock--;
-
-
-
-  // --- 4. micro-chains: advance or start
-  const cadence = cfg.cadence + f._cd;
-  const every = d < 150 ? Math.max(4, Math.floor(cadence / 2)) : cadence;   // pressure when close
-  if (!f.attack && ticks % every === 0) {
-    let act = null;
-    if (f.chain.length && f.chainIdx < f.chain.length) {
-      act = cpuChainStep(f, cfg);
-    } else {
-      f.chain = [];
-      if (Math.random() < (prof.chainW / 100)) {
-        const pool = CPU_CHAINS[spec.cpu] || CPU_CHAINS.rushdown;
-        f.chain = pool[Math.floor(Math.random() * pool.length)].slice();
-        f.chainIdx = 0;
-        act = cpuChainStep(f, cfg);
-        f.breathe = 0;
-      }
-      if (!act && Math.random() < 0.2) { f.breathe = 16 + Math.floor(Math.random()*33); cpuFootwork(f, prof, d); return 0; }
-    }
-    if (act) { commitCpuAct(f, act, spec); return 200; }
-
-    // --- 2. weighted single action by zone
-    const key = cpuWeighted(pick, bias);
-    if (key) {
-      const code = key === 'super' ? 230 : (key === 'jab') ? 200 : (key === 'mid') ? 220 : (key === 'low') ? (spec.cpuActions.includes(250) ? 250 : 260) : key === 'jump' ? 50 : null;
-      if (key === 'step') { f.x += (spec.speed * .6) * f.facing; return 20; }
-      if (key === 'back') { f.x -= (spec.speed * .45) * f.facing; return 20; }
-      if (key === 'jump') { if (!f.y && !f.vy) { f.vy = spec.jump; f.crouch = false; } return 50; }
-      if (key === 'crouch') { f.crouch = true; return 11; }
-      if (key === 'block') { f.block = true; return Math.random() < 0.3 ? 121 : 150; }
-      if (key === 'super' && f.energy < 60) return 20;
-      commitCpuAct(f, code !== null ? code : spec.cpuActions[Math.floor(Math.random()*spec.cpuActions.length)], spec);
-      return 200;
-    }
-  }
-
-  // --- 2. keep distance per archetype (footwork when not attacking)
-  cpuFootwork(f, prof, d);
-  return 20;
+  const profile = CPU_PROFILES[ROSTER[f.name].cpu];
+  if (ticks - ai.seenAt > 75) ai.repeats = 0;
+  const predict = ai.repeats >= cfg.repeats;
+  ai.expected = predict ? ai.last : enemy.attack;
+  const [min, max] = cfg.react;
+  ai.reactAt = ticks + (predict ? 2 : min + Math.floor(Math.random() * (max - min + 1)));
+  ai.guard = Math.random() < (predict ? cfg.predict : Math.max(0, cfg.guard + profile.guard));
+  ai.counter = Math.random() < cfg.counter;
+  ai.blocked = false;
+  ai.repeats = ai.last === enemy.attack ? ai.repeats + 1 : 1;
+  ai.last = enemy.attack;
+  ai.seenAt = ticks;
 }
 
-function cpuFootwork(f, prof, d) {
+function cpuGuard(f, low) {
+  f.block = true;
+  f.crouch = low;
+  return low ? 131 : 121;
+}
+
+function cpuPickAttack(f, enemy, distance, profile, counter, expected) {
   const spec = ROSTER[f.name];
-  const s = spec.speed;
-  if (prof.drift === 'in') {
-    if (d > 135) { f.x += (s * .75) * f.facing; }           // close hard until near
-    else if (d < 102) { f.x -= (s * .3) * f.facing; }        // don't hug
-  } else if (prof.drift === 'out') {
-    if (d < 155) { f.x -= (s * .55) * f.facing; }            // keep distance
-    else if (d > 290) { f.x += (s * .3) * f.facing; }        // don't escape the screen
-  } else if (prof.drift === 'mix') {
-    if (d > 190 && Math.random() < .6) { f.x += (s * .5) * f.facing; }
-    else if (d < 120 && Math.random() < .5) { f.x -= (s * .4) * f.facing; }
+  const body = bodyMetrics(enemy);
+  const top = enemy.y - (enemy.crouch ? body.crouchH : body.standH);
+  const foeMove = enemy.connected ? CPU_MOVES[enemy.name][enemy.attack] : expected;
+  const recovery = counter && foeMove ? Math.max(0, foeMove.duration - enemy.time) : 0;
+  const candidates = [];
+  let total = 0;
+  for (const move of Object.values(CPU_MOVES[f.name])) {
+    const {code, reach, depth, startup} = move;
+    if (code === 230 ? f.energy < 60 : !spec.cpuActions.includes(code)) continue;
+    // CPU launches attacks inside advance(), so time=0 skips the lunge step (13 steps max).
+    const travel = code === 230 ? LUNGE_STEP * Math.min(LUNGE_FRAMES - 1, move.end - 2) : 0;
+    const gap = distance - reach - body.halfW;
+    if (gap > travel || depth < top || move.height < -enemy.y) continue;
+    let weight = profile.weights[code];
+    if (enemy.block && !enemy.crouch && code === 250) weight *= 6;
+    if (code === f.ai.previous) weight *= .55;
+    const hitDamage = spec.damage?.[code] ?? damage[code];
+    const dealt = enemy.block && (code !== 250 || enemy.crouch) ? 4 : hitDamage;
+    if (dealt >= enemy.hp) weight *= 3;
+    if (counter) {
+      // Prefer hits inside the recovery window, then faster interrupts.
+      const impact = code === 230 ? Math.max(startup, Math.ceil(gap / LUNGE_STEP) + 1) : startup;
+      weight *= impact <= recovery ? 10 : (5 / impact) ** 3;
+    }
+    total += weight;
+    candidates.push({code, total});
   }
+  const roll = Math.random() * total;
+  return candidates.find(item => roll < item.total)?.code;
 }
 
-function cpuChainStep(f, cfg) {
-  const raw = f.chain[f.chainIdx++];
-  if (raw === 'mix' || (typeof raw === 'string' && raw.startsWith('m:'))) {
-    const opts = (raw === 'mix') ? [250,220] : raw.slice(2).split('|').map(Number);
-    return opts[Math.random() < 0.5 + cfg.err * 0.5 ? 0 : 1];
+function inputCpu(f, enemy) {
+  f.block = false;
+  f.crouch = false;
+  if (mode === 'training') return 0;
+  const spec = ROSTER[f.name];
+  const profile = CPU_PROFILES[spec.cpu];
+  const cfg = cpuCfg();
+  const ai = f.ai;
+  const cadence = Math.max(2, cfg.cadence + profile.cadence);
+  const distance = Math.abs(f.x - enemy.x);
+  if (f.y) {
+    if (distance > profile.spacing) f.x += f.facing * spec.speed;
+    return 50;
   }
-  if (typeof raw === 'string') return Number(raw);
-  return raw;
-}
+  const expected = CPU_MOVES[enemy.name][ai.expected];
+  const aware = Boolean(enemy.attack && expected && ticks >= ai.reactAt);
+  const passed = aware && (enemy.connected ? ai.blocked : enemy.time >= expected.end);
+  const counter = passed && ai.counter;
+  if (aware && !enemy.connected && enemy.time < expected.end && ai.guard) {
+    const travel = ai.expected === 230 ? Math.max(0, LUNGE_FRAMES - enemy.time) * LUNGE_STEP : 0;
+    const body = bodyMetrics(f);
+    if (distance <= expected.reach + body.halfW + travel + spec.speed) {
+      // Duck under high punches without blocking; only 250 requires a low guard.
+      if (ai.expected !== 250 && expected.depth < -body.crouchH) {
+        f.crouch = true;
+        return 11;
+      }
+      return cpuGuard(f, ai.expected === 250);
+    }
+  }
 
-function commitCpuAct(f, act, spec) {
-  if (act === 230 && f.energy < 60) { attack(f, 220); return; }
-  if (f.crouch && act === 250) f.wantLowBlock = 0;
-  attack(f, act);
+  if (ticks >= ai.nextAct) ai.follow = false;
+  const follow = ai.follow && f.connected && ai.hit;
+  // Occasionally step inside the shortest move's range to open up all attacks.
+  const closeRange = CPU_MIN_REACH[f.name] + bodyMetrics(enemy).halfW;
+  const closing = ai.closeIn && distance > closeRange && f.energy < 60;
+  if (counter || follow || (!closing && ticks >= ai.nextAct)) {
+    const code = cpuPickAttack(f, enemy, distance, profile, counter, expected);
+    if (code) {
+      attack(f, code);
+      ai.previous = code;
+      ai.closeIn = Math.random() < profile.follow;
+      ai.follow = !follow && Math.random() < profile.follow * cfg.follow;
+      ai.nextAct = ticks + CPU_MOVES[f.name][code].duration + cadence;
+      return code;
+    }
+  }
+
+  // Jump in from outside low-kick range, never as an instant escape on contact.
+  if (counter && ai.expected === 250 && ai.repeats >= cfg.repeats &&
+      distance > expected.reach + bodyMetrics(f).halfW && distance < 340 && profile.jumpIn) {
+    f.vy = spec.jump;
+    return 50;
+  }
+
+  // Close the gap during a whiff, a follow-up chase, or when ready to act.
+  if (counter || follow || distance > profile.spacing || ticks >= ai.nextAct) {
+    f.x += f.facing * spec.speed * (counter || follow ? 1 : profile.pace);
+    return 20;
+  }
+  if (distance < profile.spacing - 25 && profile.retreat && !(aware && !passed && !ai.guard)) {
+    f.x -= f.facing * spec.blockSpeed;
+    f.block = true;
+    return 21;
+  }
+  return 0;
 }
 
 function advance(f, enemy, cpu) {
@@ -751,8 +768,20 @@ function advance(f, enemy, cpu) {
     f.knock *= .86;
     if (!f.stun) f.knock = 0;
   } else if (f.attack) {
+    if (cpu && mode !== 'training' && cpuTier() > 0 && f.connected && f.ai.hit && f.ai.follow &&
+        (f.attack === 200 || f.attack === 250) && f.energy >= 60) {
+      const lunge = CPU_MOVES[f.name][230];
+      const maxRange = lunge.reach + bodyMetrics(enemy).halfW + LUNGE_STEP * Math.min(LUNGE_FRAMES, lunge.end - 1);
+      if (Math.abs(f.x - enemy.x) + 55 <= maxRange && lunge.height >= -enemy.y) {
+        const profile = CPU_PROFILES[ROSTER[f.name].cpu];
+        f.ai.follow = false;
+        attack(f, 230);
+        f.ai.previous = 230;
+        f.ai.nextAct = ticks + lunge.duration + Math.max(2, cpuCfg().cadence + profile.cadence);
+      }
+    }
     const duration = framesFor(f.name,f.attack).reduce((sum,frame)=>sum+Math.max(1,frame.time),0);
-    if (f.attack === 230 && f.time < 14) f.x += f.facing * 8;
+    if (f.attack === 230 && f.time < LUNGE_FRAMES) f.x += f.facing * LUNGE_STEP;
     if (f.time >= duration) {
       f.attack = 0;
       move(f,0);
@@ -848,6 +877,8 @@ function strike(f, victim, box, action) {
   if (blocked && ROSTER[victim.name].rebound) victim.rebound = 38;
   move(victim,blocked ? 150 : 5000);
   f.connected = true;
+  if (f.cpu && f.ai) f.ai.hit = !blocked;
+  if (victim.cpu && victim.ai) victim.ai.blocked = blocked;
 
   const [minX, maxX] = currentBounds();
   if (victim.x <= minX + 4 || victim.x >= maxX - 4) {
@@ -1108,6 +1139,7 @@ function update() {
   }
   const [a,b]=fighters;
   advance(a,b,false);
+  if (mode !== 'training') observeCpu(b,a);
   advance(b,a,true);
   const gap = Math.abs(a.x-b.x);
   const minGap = bodyMetrics(a).push + bodyMetrics(b).push;
