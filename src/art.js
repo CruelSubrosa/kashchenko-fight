@@ -1,1 +1,458 @@
 window.fightArt = {"sprites":{"flint-0-0":{"url":"assets/characters/flint/flint-0-0.png","w":512,"h":510,"x":246,"y":500},"flint-0-1":{"url":"assets/characters/flint/flint-0-1.png","w":512,"h":510,"x":227,"y":500},"flint-0-2":{"url":"assets/characters/flint/flint-0-2.png","w":512,"h":510,"x":234,"y":500},"flint-0-4":{"url":"assets/characters/flint/flint-0-4.png","w":496,"h":461,"x":213,"y":459},"flint-0-5":{"url":"assets/characters/flint/flint-0-5.png","w":478,"h":466,"x":196,"y":464},"flint-0-6":{"url":"assets/characters/flint/flint-0-6.png","w":428,"h":408,"x":218,"y":406},"flint-0-7":{"url":"assets/characters/flint/flint-0-7.png","w":331,"h":490,"x":103,"y":488},"flint-0-8":{"url":"assets/characters/flint/flint-0-8.png","w":407,"h":485,"x":126,"y":483},"flint-0-3":{"url":"assets/characters/flint/flint-0-3.png","w":488,"h":136,"x":162,"y":134},"flint-0-10":{"url":"assets/characters/flint/flint-0-10.png","w":267,"h":479,"x":120,"y":477},"flint-0-11":{"url":"assets/characters/flint/flint-0-11.png","w":214,"h":490,"x":50,"y":488},"flint-0-12":{"url":"assets/characters/flint/flint-0-12.png","w":306,"h":456,"x":158,"y":454},"flint-0-13":{"url":"assets/characters/flint/flint-0-13.png","w":247,"h":331,"x":119,"y":329},"flint-0-14":{"url":"assets/characters/flint/flint-0-14.png","w":369,"h":459,"x":197,"y":457},"flint-0-15":{"url":"assets/characters/flint/flint-0-15.png","w":337,"h":504,"x":173,"y":502},"flint-9000-2":{"url":"assets/characters/flint/flint-9000-2.png","w":100,"h":100,"x":0,"y":0},"flint-8100-0":{"url":"assets/characters/flint/flint-8100-0.png","w":231,"h":235,"x":111,"y":233},"flint-8100-1":{"url":"assets/characters/flint/flint-8100-1.png","w":121,"h":235,"x":57,"y":233},"flint-8100-2":{"url":"assets/characters/flint/flint-8100-2.png","w":226,"h":235,"x":116,"y":233},"flint-8100-3":{"url":"assets/characters/flint/flint-8100-3.png","w":131,"h":235,"x":65,"y":233},"flint-8101-0":{"url":"assets/characters/flint/flint-8101-0.png","w":241,"h":206,"x":120,"y":204},"flint-8101-1":{"url":"assets/characters/flint/flint-8101-1.png","w":117,"h":206,"x":64,"y":204},"flint-8101-2":{"url":"assets/characters/flint/flint-8101-2.png","w":229,"h":206,"x":118,"y":204},"flint-8101-3":{"url":"assets/characters/flint/flint-8101-3.png","w":123,"h":206,"x":56,"y":204},"brick-0-0":{"url":"assets/characters/brick/brick-0-0.png","w":512,"h":513,"x":247,"y":498},"brick-0-1":{"url":"assets/characters/brick/brick-0-1.png","w":501,"h":513,"x":254,"y":498},"brick-0-2":{"url":"assets/characters/brick/brick-0-2.png","w":523,"h":513,"x":249,"y":498},"brick-0-4":{"url":"assets/characters/brick/brick-0-4.png","w":523,"h":500,"x":225,"y":498},"brick-0-5":{"url":"assets/characters/brick/brick-0-5.png","w":509,"h":516,"x":209,"y":514},"brick-0-6":{"url":"assets/characters/brick/brick-0-6.png","w":484,"h":444,"x":247,"y":442},"brick-0-9":{"url":"assets/characters/brick/brick-0-9.png","w":307,"h":504,"x":150,"y":502},"brick-0-3":{"url":"assets/characters/brick/brick-0-3.png","w":528,"h":134,"x":175,"y":132},"brick-0-10":{"url":"assets/characters/brick/brick-0-10.png","w":332,"h":481,"x":157,"y":479},"brick-0-11":{"url":"assets/characters/brick/brick-0-11.png","w":365,"h":480,"x":196,"y":478},"brick-0-7":{"url":"assets/characters/brick/brick-0-7.png","w":448,"h":455,"x":194,"y":453},"brick-0-13":{"url":"assets/characters/brick/brick-0-13.png","w":291,"h":356,"x":144,"y":354},"brick-0-14":{"url":"assets/characters/brick/brick-0-14.png","w":382,"h":454,"x":200,"y":452},"brick-0-15":{"url":"assets/characters/brick/brick-0-15.png","w":398,"h":489,"x":192,"y":487},"park-0-0":{"url":"assets/locations/park/park-0-0.jpg","w":1774,"h":887,"x":0,"y":0},"park-1-0":{"url":"assets/locations/park/park-1-0.png","w":226,"h":76,"x":0,"y":0},"urban-0-0":{"url":"assets/characters/urban/urban-0-0.png","w":402,"h":485,"x":188,"y":483},"urban-0-1":{"url":"assets/characters/urban/urban-0-1.png","w":414,"h":485,"x":188,"y":483},"urban-0-2":{"url":"assets/characters/urban/urban-0-2.png","w":441,"h":480,"x":167,"y":477},"urban-0-3":{"url":"assets/characters/urban/urban-0-3.png","w":642,"h":200,"x":281,"y":198},"urban-0-4":{"url":"assets/characters/urban/urban-0-4.png","w":510,"h":465,"x":209,"y":462},"urban-0-6":{"url":"assets/characters/urban/urban-0-6.png","w":454,"h":360,"x":235,"y":357},"urban-0-7":{"url":"assets/characters/urban/urban-0-7.png","w":473,"h":340,"x":155,"y":337},"urban-0-8":{"url":"assets/characters/urban/urban-0-8.png","w":546,"h":460,"x":190,"y":457},"urban-0-9":{"url":"assets/characters/urban/urban-0-9.png","w":376,"h":485,"x":187,"y":483},"urban-0-9a":{"url":"assets/characters/urban/urban-0-9a.png","w":369,"h":486,"x":184,"y":484},"urban-0-9b":{"url":"assets/characters/urban/urban-0-9b.png","w":369,"h":486,"x":184,"y":484},"urban-0-9c":{"url":"assets/characters/urban/urban-0-9c.png","w":369,"h":486,"x":184,"y":484},"urban-0-10":{"url":"assets/characters/urban/urban-0-10.png","w":360,"h":485,"x":160,"y":483},"urban-0-11":{"url":"assets/characters/urban/urban-0-11.png","w":404,"h":500,"x":192,"y":498},"urban-0-12":{"url":"assets/characters/urban/urban-0-12.png","w":377,"h":485,"x":188,"y":483},"urban-0-13":{"url":"assets/characters/urban/urban-0-13.png","w":323,"h":295,"x":156,"y":292},"urban-0-14":{"url":"assets/characters/urban/urban-0-14.png","w":372,"h":460,"x":115,"y":457},"urban-0-15":{"url":"assets/characters/urban/urban-0-15.png","w":353,"h":495,"x":174,"y":492},"urban-9000-2":{"url":"assets/characters/urban/urban-9000-2.png","w":100,"h":100,"x":0,"y":0},"brick-9000-2":{"url":"assets/characters/brick/brick-9000-2.png","w":100,"h":100,"x":0,"y":0},"peno-0-0":{"url":"assets/locations/peno/peno-0-0.jpg","w":1280,"h":720,"x":0,"y":0},"peno-fisherman":{"url":"assets/locations/peno/peno-fisherman.png","w":150,"h":65,"x":72,"y":64},"ozon-0-0":{"url":"assets/locations/ozon/ozon-0-0.jpg","w":1280,"h":720,"x":0,"y":0},"ozon-guy":{"url":"assets/locations/ozon/ozon-guy.png","w":128,"h":328,"x":0,"y":0},"urban-idle-1":{"url":"assets/characters/urban/urban-idle-1.png","w":406,"h":468,"x":200,"y":466},"urban-idle-2":{"url":"assets/characters/urban/urban-idle-2.png","w":414,"h":456,"x":174,"y":454},"urban-lp-0":{"url":"assets/characters/urban/urban-lp-0.png","w":441,"h":462,"x":172,"y":460},"urban-lp-1":{"url":"assets/characters/urban/urban-lp-1.png","w":555,"h":426,"x":182,"y":424},"urban-hp-follow":{"url":"assets/characters/urban/urban-hp-follow.png","w":395,"h":452,"x":196,"y":450},"urban-rp-0":{"url":"assets/characters/urban/urban-rp-0.png","w":453,"h":515,"x":200,"y":513},"urban-rp-1":{"url":"assets/characters/urban/urban-rp-1.png","w":529,"h":442,"x":160,"y":440},"urban-lk-1":{"url":"assets/characters/urban/urban-lk-1.png","w":567,"h":392,"x":175,"y":390},"urban-rk-0":{"url":"assets/characters/urban/urban-rk-0.png","w":288,"h":475,"x":115,"y":473},"urban-rk-1":{"url":"assets/characters/urban/urban-rk-1.png","w":330,"h":492,"x":182,"y":490},"brick-idle-1":{"url":"assets/characters/brick/brick-idle-1.png","w":377,"h":506,"x":186,"y":504},"brick-idle-2":{"url":"assets/characters/brick/brick-idle-2.png","w":401,"h":498,"x":191,"y":496},"arena-0-0":{"url":"assets/locations/arena/arena-0-0.jpg","w":1280,"h":720,"x":0,"y":0},"maslo-0-0":{"url":"assets/characters/maslo/maslo-0-0.png","w":1199,"h":1312,"x":550,"y":1270,"scale":0.4},"maslo-0-1":{"url":"assets/characters/maslo/maslo-0-1.png","w":1199,"h":1312,"x":550,"y":1220,"scale":0.43},"maslo-0-3":{"url":"assets/characters/maslo/maslo-0-3.png","w":1199,"h":1312,"x":515,"y":1230,"scale":0.4},"maslo-0-4":{"url":"assets/characters/maslo/maslo-0-4.png","w":1199,"h":1312,"x":525,"y":1230,"scale":0.4},"maslo-0-5":{"url":"assets/characters/maslo/maslo-0-5.png","w":1213,"h":1296,"x":720,"y":1260,"scale":0.4},"maslo-0-6":{"url":"assets/characters/maslo/maslo-0-6.png","w":1213,"h":1296,"x":540,"y":1210,"scale":0.4},"maslo-0-7":{"url":"assets/characters/maslo/maslo-0-7.png","w":1254,"h":1254,"x":350,"y":1195,"scale":0.4},"maslo-0-8":{"url":"assets/characters/maslo/maslo-0-8.png","w":1254,"h":1254,"x":430,"y":1180,"scale":0.4},"maslo-0-10":{"url":"assets/characters/maslo/maslo-0-10.png","w":1254,"h":1254,"x":575,"y":1140,"scale":0.46},"maslo-0-11":{"url":"assets/characters/maslo/maslo-0-11.png","w":1254,"h":1254,"x":510,"y":1180,"scale":0.43},"maslo-0-12":{"url":"assets/characters/maslo/maslo-0-12.png","w":1254,"h":1254,"x":530,"y":1140,"scale":0.46},"maslo-0-13":{"url":"assets/characters/maslo/maslo-0-13.png","w":1254,"h":1254,"x":550,"y":1070,"scale":0.4},"maslo-0-14":{"url":"assets/characters/maslo/maslo-0-14.png","w":1254,"h":1254,"x":600,"y":1140,"scale":0.46},"maslo-0-15":{"url":"assets/characters/maslo/maslo-0-15.png","w":1254,"h":1254,"x":630,"y":1170,"scale":0.43},"maslo-9000-2":{"url":"assets/characters/maslo/maslo-9000-2.png","w":100,"h":100,"x":0,"y":0,"scale":1},"maslo-defeat":{"url":"assets/characters/maslo/maslo-defeat.png","w":2172,"h":724,"x":650,"y":665,"scale":0.4},"arena-girl":{"url":"assets/locations/arena/arena-girl.png","w":783,"h":2007,"x":391.5,"y":2007,"scale":0.13452914798206278}},"animations":{"flint":{"0":[{"key":"flint-0-0","x":0,"y":0,"time":14,"flip":"","box":null},{"key":"flint-0-1","x":0,"y":0,"time":8,"flip":"","box":null},{"key":"flint-0-0","x":0,"y":0,"time":12,"flip":"","box":null},{"key":"flint-0-1","x":0,"y":0,"time":7,"flip":"","box":null}],"5":[{"key":"flint-0-0","x":0,"y":0,"time":6,"flip":"","box":null}],"6":[{"key":"flint-0-0","x":0,"y":0,"time":6,"flip":"","box":null}],"10":[{"key":"flint-0-1","x":0,"y":0,"time":3,"flip":"","box":null},{"key":"flint-0-13","x":0,"y":0,"time":2,"flip":"","box":null}],"11":[{"key":"flint-0-13","x":0,"y":0,"time":-1,"flip":"","box":null}],"12":[{"key":"flint-0-13","x":0,"y":0,"time":2,"flip":"","box":null},{"key":"flint-0-1","x":0,"y":0,"time":3,"flip":"","box":null}],"20":[{"key":"flint-0-1","x":0,"y":0,"time":5,"flip":"","box":null},{"key":"flint-0-10","x":0,"y":0,"time":6,"flip":"","box":null},{"key":"flint-0-0","x":0,"y":0,"time":6,"flip":"","box":null},{"key":"flint-0-10","x":0,"y":0,"time":5,"flip":"","box":null}],"21":[{"key":"flint-0-0","x":0,"y":0,"time":6,"flip":"","box":null},{"key":"flint-0-10","x":0,"y":0,"time":6,"flip":"","box":null},{"key":"flint-0-1","x":0,"y":0,"time":6,"flip":"","box":null},{"key":"flint-0-10","x":0,"y":0,"time":6,"flip":"","box":null}],"40":[{"key":"flint-0-13","x":0,"y":0,"time":4,"flip":"","box":null}],"41":[{"key":"flint-0-11","x":0,"y":0,"time":10,"flip":"","box":null},{"key":"flint-0-1","x":0,"y":0,"time":-1,"flip":"","box":null}],"42":[{"key":"flint-0-11","x":0,"y":0,"time":10,"flip":"","box":null},{"key":"flint-0-1","x":0,"y":0,"time":-1,"flip":"","box":null}],"43":[{"key":"flint-0-11","x":0,"y":0,"time":10,"flip":"","box":null},{"key":"flint-0-1","x":0,"y":0,"time":-1,"flip":"","box":null}],"44":[{"key":"flint-0-0","x":0,"y":0,"time":6,"flip":"","box":null}],"45":[{"key":"flint-0-0","x":0,"y":0,"time":6,"flip":"","box":null}],"46":[{"key":"flint-0-0","x":0,"y":0,"time":6,"flip":"","box":null}],"47":[{"key":"flint-0-0","x":0,"y":0,"time":6,"flip":"","box":null}],"50":[{"key":"flint-0-11","x":0,"y":0,"time":10,"flip":"","box":null},{"key":"flint-0-1","x":0,"y":0,"time":-1,"flip":"","box":null}],"51":[{"key":"flint-0-11","x":0,"y":0,"time":10,"flip":"","box":null},{"key":"flint-0-1","x":0,"y":0,"time":-1,"flip":"","box":null}],"52":[{"key":"flint-0-13","x":0,"y":0,"time":4,"flip":"","box":null},{"key":"flint-0-1","x":0,"y":0,"time":3,"flip":"","box":null}],"60":[{"key":"flint-0-0","x":0,"y":0,"time":6,"flip":"","box":null}],"100":[{"key":"flint-0-1","x":0,"y":0,"time":5,"flip":"","box":null},{"key":"flint-0-10","x":0,"y":0,"time":6,"flip":"","box":null},{"key":"flint-0-0","x":0,"y":0,"time":6,"flip":"","box":null},{"key":"flint-0-10","x":0,"y":0,"time":5,"flip":"","box":null}],"105":[{"key":"flint-0-0","x":0,"y":0,"time":6,"flip":"","box":null}],"120":[{"key":"flint-0-1","x":0,"y":0,"time":6,"flip":"","box":null}],"121":[{"key":"flint-0-13","x":0,"y":0,"time":5,"flip":"","box":null}],"122":[{"key":"flint-0-1","x":0,"y":0,"time":6,"flip":"","box":null}],"130":[{"key":"flint-0-1","x":0,"y":0,"time":-1,"flip":"","box":null}],"131":[{"key":"flint-0-13","x":0,"y":0,"time":-1,"flip":"","box":null}],"132":[{"key":"flint-0-1","x":0,"y":0,"time":-1,"flip":"","box":null}],"140":[{"key":"flint-0-1","x":0,"y":0,"time":6,"flip":"","box":null}],"141":[{"key":"flint-0-13","x":0,"y":0,"time":5,"flip":"","box":null}],"142":[{"key":"flint-0-1","x":0,"y":0,"time":6,"flip":"","box":null}],"150":[{"key":"flint-0-1","x":0,"y":0,"time":6,"flip":"","box":null}],"151":[{"key":"flint-0-13","x":0,"y":0,"time":5,"flip":"","box":null}],"152":[{"key":"flint-0-1","x":0,"y":0,"time":6,"flip":"","box":null}],"153":[{"key":"flint-0-1","x":0,"y":0,"time":6,"flip":"","box":null}],"154":[{"key":"flint-0-1","x":0,"y":0,"time":6,"flip":"","box":null}],"155":[{"key":"flint-0-1","x":0,"y":0,"time":6,"flip":"","box":null}],"170":[{"key":"flint-0-13","x":0,"y":0,"time":-1,"flip":"","box":null}],"175":[{"key":"flint-0-13","x":0,"y":0,"time":-1,"flip":"","box":null}],"180":[{"key":"flint-0-15","x":0,"y":0,"time":-1,"flip":"","box":null}],"181":[{"key":"flint-0-15","x":0,"y":0,"time":-1,"flip":"","box":null}],"190":[{"key":"flint-0-0","x":0,"y":0,"time":6,"flip":"","box":null}],"195":[{"key":"flint-0-0","x":0,"y":0,"time":6,"flip":"","box":null}],"200":[{"key":"flint-0-1","x":0,"y":0,"time":5,"flip":"","box":null},{"key":"flint-0-2","x":0,"y":0,"time":5,"flip":"","box":[68,-412,260,-335]},{"key":"flint-0-1","x":0,"y":0,"time":10,"flip":"","box":null}],"220":[{"key":"flint-0-1","x":-5,"y":0,"time":11,"flip":"","box":null},{"key":"flint-0-4","x":6,"y":0,"time":6,"flip":"","box":[65,-365,286,-262]},{"key":"flint-0-1","x":0,"y":0,"time":9,"flip":"","box":null}],"225":[{"key":"flint-0-5","x":6,"y":0,"time":14,"flip":"","box":null},{"key":"flint-0-1","x":-2,"y":0,"time":5,"flip":"","box":null}],"230":[{"key":"flint-0-1","x":-4,"y":0,"time":7,"flip":"","box":null},{"key":"flint-0-6","x":5,"y":0,"time":8,"flip":"","box":[50,-355,212,-160]},{"key":"flint-0-6","x":1,"y":0,"time":6,"flip":"","box":null}],"235":[{"key":"flint-0-5","x":8,"y":0,"time":15,"flip":"","box":null},{"key":"flint-0-1","x":1,"y":0,"time":7,"flip":"","box":null}],"240":[{"key":"flint-0-12","x":0,"y":0,"time":6,"flip":"","box":null},{"key":"flint-0-12","x":0,"y":0,"time":5,"flip":"","box":null},{"key":"flint-0-1","x":0,"y":0,"time":5,"flip":"","box":null}],"250":[{"key":"flint-0-11","x":0,"y":0,"time":7,"flip":"","box":null},{"key":"flint-0-7","x":0,"y":0,"time":5,"flip":"","box":[68,-196,228,-108]},{"key":"flint-0-11","x":0,"y":0,"time":4,"flip":"","box":null},{"key":"flint-0-1","x":0,"y":0,"time":6,"flip":"","box":null}],"260":[{"key":"flint-0-11","x":0,"y":0,"time":12,"flip":"","box":null},{"key":"flint-0-8","x":0,"y":0,"time":6,"flip":"","box":[68,-396,282,-248]},{"key":"flint-0-11","x":0,"y":0,"time":6,"flip":"","box":null},{"key":"flint-0-1","x":0,"y":0,"time":9,"flip":"","box":null}],"5000":[{"key":"flint-0-14","x":0,"y":0,"time":7,"flip":"","box":null}],"5001":[{"key":"flint-0-14","x":0,"y":0,"time":7,"flip":"","box":null}],"5002":[{"key":"flint-0-14","x":0,"y":0,"time":7,"flip":"","box":null}],"5005":[{"key":"flint-0-14","x":0,"y":0,"time":5,"flip":"","box":null},{"key":"flint-0-1","x":0,"y":0,"time":-1,"flip":"","box":null}],"5006":[{"key":"flint-0-14","x":0,"y":0,"time":5,"flip":"","box":null},{"key":"flint-0-1","x":0,"y":0,"time":-1,"flip":"","box":null}],"5007":[{"key":"flint-0-14","x":0,"y":0,"time":5,"flip":"","box":null},{"key":"flint-0-1","x":0,"y":0,"time":-1,"flip":"","box":null}],"5010":[{"key":"flint-0-14","x":0,"y":0,"time":7,"flip":"","box":null}],"5011":[{"key":"flint-0-14","x":0,"y":0,"time":7,"flip":"","box":null}],"5012":[{"key":"flint-0-14","x":0,"y":0,"time":7,"flip":"","box":null}],"5015":[{"key":"flint-0-14","x":0,"y":0,"time":5,"flip":"","box":null},{"key":"flint-0-1","x":0,"y":0,"time":-1,"flip":"","box":null}],"5016":[{"key":"flint-0-14","x":0,"y":0,"time":5,"flip":"","box":null},{"key":"flint-0-1","x":0,"y":0,"time":-1,"flip":"","box":null}],"5017":[{"key":"flint-0-14","x":0,"y":0,"time":5,"flip":"","box":null},{"key":"flint-0-1","x":0,"y":0,"time":-1,"flip":"","box":null}],"5020":[{"key":"flint-0-13","x":0,"y":0,"time":6,"flip":"","box":null}],"5021":[{"key":"flint-0-13","x":0,"y":0,"time":6,"flip":"","box":null}],"5022":[{"key":"flint-0-13","x":0,"y":0,"time":6,"flip":"","box":null}],"5030":[{"key":"flint-0-5","x":0,"y":0,"time":6,"flip":"","box":null}],"5035":[{"key":"flint-0-5","x":0,"y":0,"time":6,"flip":"","box":null}],"5040":[{"key":"flint-0-5","x":0,"y":0,"time":6,"flip":"","box":null}],"5050":[{"key":"flint-0-5","x":0,"y":0,"time":6,"flip":"","box":null}],"5060":[{"key":"flint-0-5","x":0,"y":0,"time":6,"flip":"","box":null}],"5070":[{"key":"flint-0-5","x":0,"y":0,"time":6,"flip":"","box":null}],"5080":[{"key":"flint-0-3","x":0,"y":0,"time":6,"flip":"","box":null}],"5090":[{"key":"flint-0-3","x":0,"y":0,"time":6,"flip":"","box":null}],"5100":[{"key":"flint-0-3","x":0,"y":0,"time":6,"flip":"","box":null}],"5101":[{"key":"flint-0-3","x":0,"y":0,"time":6,"flip":"","box":null}],"5102":[{"key":"flint-0-3","x":0,"y":0,"time":6,"flip":"","box":null}],"5103":[{"key":"flint-0-3","x":0,"y":0,"time":6,"flip":"","box":null}],"5104":[{"key":"flint-0-3","x":0,"y":0,"time":6,"flip":"","box":null}],"5110":[{"key":"flint-0-3","x":0,"y":0,"time":-1,"flip":"","box":null}],"5111":[{"key":"flint-0-3","x":0,"y":0,"time":6,"flip":"","box":null}],"5112":[{"key":"flint-0-3","x":0,"y":0,"time":6,"flip":"","box":null}],"5120":[{"key":"flint-0-13","x":0,"y":0,"time":6,"flip":"","box":null},{"key":"flint-0-1","x":0,"y":0,"time":5,"flip":"","box":null}],"5150":[{"key":"flint-0-3","x":0,"y":0,"time":-1,"flip":"","box":null}],"5160":[{"key":"flint-0-3","x":0,"y":0,"time":6,"flip":"","box":null}],"5170":[{"key":"flint-0-3","x":0,"y":0,"time":6,"flip":"","box":null}],"5200":[{"key":"flint-0-0","x":0,"y":0,"time":6,"flip":"","box":null}],"5210":[{"key":"flint-0-0","x":0,"y":0,"time":6,"flip":"","box":null}],"5300":[{"key":"flint-0-0","x":0,"y":0,"time":6,"flip":"","box":null}],"5500":[{"key":"flint-0-0","x":0,"y":0,"time":6,"flip":"","box":null}],"8100":[{"key":"flint-8100-0","x":0,"y":-12,"time":4,"flip":"","box":null},{"key":"flint-8100-1","x":0,"y":0,"time":4,"flip":"","box":null},{"key":"flint-8100-2","x":0,"y":-12,"time":4,"flip":"","box":null},{"key":"flint-8100-3","x":0,"y":-5,"time":4,"flip":"","box":null}],"8101":[{"key":"flint-8101-2","x":0,"y":-8,"time":4,"flip":"","box":null},{"key":"flint-8101-3","x":0,"y":-3,"time":4,"flip":"","box":null},{"key":"flint-8101-0","x":0,"y":-8,"time":4,"flip":"","box":null},{"key":"flint-8101-1","x":0,"y":0,"time":4,"flip":"","box":null}]},"brick":{"0":[{"key":"brick-0-0","x":0,"y":0,"time":14,"flip":"","box":null},{"key":"brick-idle-1","x":0,"y":0,"time":10,"flip":"","box":null},{"key":"brick-idle-2","x":0,"y":0,"time":12,"flip":"","box":null},{"key":"brick-idle-1","x":0,"y":0,"time":10,"flip":"","box":null}],"5":[{"key":"brick-0-0","x":0,"y":0,"time":6,"flip":"","box":null}],"6":[{"key":"brick-0-0","x":0,"y":0,"time":6,"flip":"","box":null}],"10":[{"key":"brick-0-1","x":0,"y":0,"time":3,"flip":"","box":null},{"key":"brick-0-13","x":0,"y":0,"time":2,"flip":"","box":null}],"11":[{"key":"brick-0-13","x":0,"y":0,"time":-1,"flip":"","box":null}],"12":[{"key":"brick-0-13","x":0,"y":0,"time":2,"flip":"","box":null},{"key":"brick-0-1","x":0,"y":0,"time":3,"flip":"","box":null}],"20":[{"key":"brick-0-1","x":0,"y":0,"time":5,"flip":"","box":null},{"key":"brick-0-10","x":0,"y":0,"time":6,"flip":"","box":null},{"key":"brick-0-0","x":0,"y":0,"time":6,"flip":"","box":null},{"key":"brick-0-10","x":0,"y":0,"time":5,"flip":"","box":null}],"21":[{"key":"brick-0-0","x":0,"y":0,"time":6,"flip":"","box":null},{"key":"brick-0-10","x":0,"y":0,"time":6,"flip":"","box":null},{"key":"brick-0-1","x":0,"y":0,"time":6,"flip":"","box":null},{"key":"brick-0-10","x":0,"y":0,"time":6,"flip":"","box":null}],"40":[{"key":"brick-0-13","x":0,"y":0,"time":4,"flip":"","box":null}],"41":[{"key":"brick-0-1","x":0,"y":0,"time":10,"flip":"","box":null},{"key":"brick-0-1","x":0,"y":0,"time":-1,"flip":"","box":null}],"42":[{"key":"brick-0-1","x":0,"y":0,"time":10,"flip":"","box":null},{"key":"brick-0-1","x":0,"y":0,"time":-1,"flip":"","box":null}],"43":[{"key":"brick-0-1","x":0,"y":0,"time":10,"flip":"","box":null},{"key":"brick-0-1","x":0,"y":0,"time":-1,"flip":"","box":null}],"44":[{"key":"brick-0-0","x":0,"y":0,"time":6,"flip":"","box":null}],"45":[{"key":"brick-0-0","x":0,"y":0,"time":6,"flip":"","box":null}],"46":[{"key":"brick-0-0","x":0,"y":0,"time":6,"flip":"","box":null}],"47":[{"key":"brick-0-0","x":0,"y":0,"time":6,"flip":"","box":null}],"50":[{"key":"brick-0-1","x":0,"y":0,"time":10,"flip":"","box":null},{"key":"brick-0-1","x":0,"y":0,"time":-1,"flip":"","box":null}],"51":[{"key":"brick-0-1","x":0,"y":0,"time":10,"flip":"","box":null},{"key":"brick-0-1","x":0,"y":0,"time":-1,"flip":"","box":null}],"52":[{"key":"brick-0-13","x":0,"y":0,"time":4,"flip":"","box":null},{"key":"brick-0-1","x":0,"y":0,"time":3,"flip":"","box":null}],"60":[{"key":"brick-0-0","x":0,"y":0,"time":6,"flip":"","box":null}],"100":[{"key":"brick-0-1","x":0,"y":0,"time":5,"flip":"","box":null},{"key":"brick-0-10","x":0,"y":0,"time":6,"flip":"","box":null},{"key":"brick-0-0","x":0,"y":0,"time":6,"flip":"","box":null},{"key":"brick-0-10","x":0,"y":0,"time":5,"flip":"","box":null}],"105":[{"key":"brick-0-0","x":0,"y":0,"time":6,"flip":"","box":null}],"120":[{"key":"brick-0-9","x":0,"y":0,"time":5,"flip":"","box":null}],"121":[{"key":"brick-0-9","x":0,"y":0,"time":5,"flip":"","box":null}],"122":[{"key":"brick-0-1","x":0,"y":0,"time":6,"flip":"","box":null}],"130":[{"key":"brick-0-9","x":0,"y":0,"time":-1,"flip":"","box":null}],"131":[{"key":"brick-0-9","x":0,"y":0,"time":-1,"flip":"","box":null}],"132":[{"key":"brick-0-1","x":0,"y":0,"time":-1,"flip":"","box":null}],"140":[{"key":"brick-0-9","x":0,"y":0,"time":5,"flip":"","box":null}],"141":[{"key":"brick-0-9","x":0,"y":0,"time":5,"flip":"","box":null}],"142":[{"key":"brick-0-1","x":0,"y":0,"time":6,"flip":"","box":null}],"150":[{"key":"brick-0-9","x":-4,"y":0,"time":-1,"flip":"","box":null}],"151":[{"key":"brick-0-9","x":-4,"y":0,"time":-1,"flip":"","box":null}],"152":[{"key":"brick-0-1","x":0,"y":0,"time":6,"flip":"","box":null}],"153":[{"key":"brick-0-1","x":0,"y":0,"time":6,"flip":"","box":null}],"154":[{"key":"brick-0-1","x":0,"y":0,"time":6,"flip":"","box":null}],"155":[{"key":"brick-0-1","x":0,"y":0,"time":6,"flip":"","box":null}],"170":[{"key":"brick-0-13","x":0,"y":0,"time":-1,"flip":"","box":null}],"175":[{"key":"brick-0-13","x":0,"y":0,"time":-1,"flip":"","box":null}],"180":[{"key":"brick-0-15","x":0,"y":0,"time":-1,"flip":"","box":null}],"181":[{"key":"brick-0-15","x":0,"y":0,"time":-1,"flip":"","box":null}],"190":[{"key":"brick-0-0","x":0,"y":0,"time":6,"flip":"","box":null}],"195":[{"key":"brick-0-0","x":0,"y":0,"time":6,"flip":"","box":null}],"200":[{"key":"brick-0-1","x":0,"y":0,"time":9,"flip":"","box":null},{"key":"brick-0-2","x":0,"y":0,"time":5,"flip":"","box":[72,-412,269,-335]},{"key":"brick-0-1","x":0,"y":0,"time":14,"flip":"","box":null}],"220":[{"key":"brick-0-11","x":-5,"y":0,"time":24,"flip":"","box":null},{"key":"brick-0-4","x":6,"y":0,"time":6,"flip":"","box":[70,-385,300,-262]},{"key":"brick-0-1","x":0,"y":0,"time":14,"flip":"","box":null}],"225":[{"key":"brick-0-5","x":6,"y":0,"time":14,"flip":"","box":null},{"key":"brick-0-1","x":-2,"y":0,"time":5,"flip":"","box":null}],"230":[{"key":"brick-0-1","x":-4,"y":0,"time":7,"flip":"","box":null},{"key":"brick-0-6","x":5,"y":0,"time":8,"flip":"","box":[55,-365,236,-155]},{"key":"brick-0-6","x":1,"y":0,"time":6,"flip":"","box":null}],"235":[{"key":"brick-0-5","x":8,"y":0,"time":21,"flip":"","box":null},{"key":"brick-0-1","x":1,"y":0,"time":7,"flip":"","box":null}],"240":[{"key":"brick-0-9","x":0,"y":0,"time":6,"flip":"","box":null},{"key":"brick-0-1","x":0,"y":0,"time":5,"flip":"","box":null},{"key":"brick-0-1","x":0,"y":0,"time":5,"flip":"","box":null}],"250":[{"key":"brick-0-10","x":0,"y":0,"time":17,"flip":"","box":null},{"key":"brick-0-7","x":0,"y":0,"time":5,"flip":"","box":[72,-124,246,-20]},{"key":"brick-0-10","x":0,"y":0,"time":4,"flip":"","box":null},{"key":"brick-0-1","x":0,"y":0,"time":13,"flip":"","box":null}],"270":[{"key":"brick-0-9","x":-8,"y":0,"time":4,"flip":"","box":null},{"key":"brick-0-9","x":18,"y":0,"time":7,"flip":"","box":[61,-287,170,-158]},{"key":"brick-0-9","x":0,"y":0,"time":5,"flip":"","box":null},{"key":"brick-0-1","x":0,"y":0,"time":9,"flip":"","box":null}],"5000":[{"key":"brick-0-14","x":0,"y":0,"time":7,"flip":"","box":null}],"5001":[{"key":"brick-0-14","x":0,"y":0,"time":7,"flip":"","box":null}],"5002":[{"key":"brick-0-14","x":0,"y":0,"time":7,"flip":"","box":null}],"5005":[{"key":"brick-0-14","x":0,"y":0,"time":5,"flip":"","box":null},{"key":"brick-0-1","x":0,"y":0,"time":-1,"flip":"","box":null}],"5006":[{"key":"brick-0-14","x":0,"y":0,"time":5,"flip":"","box":null},{"key":"brick-0-1","x":0,"y":0,"time":-1,"flip":"","box":null}],"5007":[{"key":"brick-0-14","x":0,"y":0,"time":5,"flip":"","box":null},{"key":"brick-0-1","x":0,"y":0,"time":-1,"flip":"","box":null}],"5010":[{"key":"brick-0-14","x":0,"y":0,"time":7,"flip":"","box":null}],"5011":[{"key":"brick-0-14","x":0,"y":0,"time":7,"flip":"","box":null}],"5012":[{"key":"brick-0-14","x":0,"y":0,"time":7,"flip":"","box":null}],"5015":[{"key":"brick-0-14","x":0,"y":0,"time":5,"flip":"","box":null},{"key":"brick-0-1","x":0,"y":0,"time":-1,"flip":"","box":null}],"5016":[{"key":"brick-0-14","x":0,"y":0,"time":5,"flip":"","box":null},{"key":"brick-0-1","x":0,"y":0,"time":-1,"flip":"","box":null}],"5017":[{"key":"brick-0-14","x":0,"y":0,"time":5,"flip":"","box":null},{"key":"brick-0-1","x":0,"y":0,"time":-1,"flip":"","box":null}],"5020":[{"key":"brick-0-13","x":0,"y":0,"time":6,"flip":"","box":null}],"5021":[{"key":"brick-0-13","x":0,"y":0,"time":6,"flip":"","box":null}],"5022":[{"key":"brick-0-13","x":0,"y":0,"time":6,"flip":"","box":null}],"5030":[{"key":"brick-0-5","x":0,"y":0,"time":6,"flip":"","box":null}],"5035":[{"key":"brick-0-5","x":0,"y":0,"time":6,"flip":"","box":null}],"5040":[{"key":"brick-0-5","x":0,"y":0,"time":6,"flip":"","box":null}],"5050":[{"key":"brick-0-5","x":0,"y":0,"time":6,"flip":"","box":null}],"5060":[{"key":"brick-0-5","x":0,"y":0,"time":6,"flip":"","box":null}],"5070":[{"key":"brick-0-5","x":0,"y":0,"time":6,"flip":"","box":null}],"5080":[{"key":"brick-0-3","x":0,"y":0,"time":6,"flip":"","box":null}],"5090":[{"key":"brick-0-3","x":0,"y":0,"time":6,"flip":"","box":null}],"5100":[{"key":"brick-0-3","x":0,"y":0,"time":6,"flip":"","box":null}],"5101":[{"key":"brick-0-3","x":0,"y":0,"time":6,"flip":"","box":null}],"5102":[{"key":"brick-0-3","x":0,"y":0,"time":6,"flip":"","box":null}],"5103":[{"key":"brick-0-3","x":0,"y":0,"time":6,"flip":"","box":null}],"5104":[{"key":"brick-0-3","x":0,"y":0,"time":6,"flip":"","box":null}],"5110":[{"key":"brick-0-3","x":0,"y":0,"time":-1,"flip":"","box":null}],"5111":[{"key":"brick-0-3","x":0,"y":0,"time":6,"flip":"","box":null}],"5112":[{"key":"brick-0-3","x":0,"y":0,"time":6,"flip":"","box":null}],"5120":[{"key":"brick-0-13","x":0,"y":0,"time":6,"flip":"","box":null},{"key":"brick-0-1","x":0,"y":0,"time":5,"flip":"","box":null}],"5150":[{"key":"brick-0-3","x":0,"y":0,"time":-1,"flip":"","box":null}],"5160":[{"key":"brick-0-3","x":0,"y":0,"time":6,"flip":"","box":null}],"5170":[{"key":"brick-0-3","x":0,"y":0,"time":6,"flip":"","box":null}],"5200":[{"key":"brick-0-0","x":0,"y":0,"time":6,"flip":"","box":null}],"5210":[{"key":"brick-0-0","x":0,"y":0,"time":6,"flip":"","box":null}],"5300":[{"key":"brick-0-0","x":0,"y":0,"time":6,"flip":"","box":null}],"5500":[{"key":"brick-0-0","x":0,"y":0,"time":6,"flip":"","box":null}],"8100":[{"key":"brick-8100-0","x":0,"y":-12,"time":4,"flip":"","box":null},{"key":"brick-8100-1","x":0,"y":0,"time":4,"flip":"","box":null},{"key":"brick-8100-2","x":0,"y":-12,"time":4,"flip":"","box":null},{"key":"brick-8100-3","x":0,"y":-5,"time":4,"flip":"","box":null}],"8101":[{"key":"brick-8101-2","x":0,"y":-8,"time":4,"flip":"","box":null},{"key":"brick-8101-3","x":0,"y":-3,"time":4,"flip":"","box":null},{"key":"brick-8101-0","x":0,"y":-8,"time":4,"flip":"","box":null},{"key":"brick-8101-1","x":0,"y":0,"time":4,"flip":"","box":null}]},"urban":{"0":[{"key":"urban-0-0","x":0,"y":0,"time":14,"flip":"","box":null},{"key":"urban-idle-1","x":0,"y":0,"time":10,"flip":"","box":null},{"key":"urban-idle-2","x":0,"y":0,"time":14,"flip":"","box":null},{"key":"urban-idle-1","x":0,"y":0,"time":10,"flip":"","box":null}],"5":[{"key":"urban-0-0","x":0,"y":0,"time":6,"flip":"","box":null}],"6":[{"key":"urban-0-0","x":0,"y":0,"time":6,"flip":"","box":null}],"10":[{"key":"urban-0-12","x":0,"y":0,"time":3,"flip":"","box":null},{"key":"urban-0-13","x":0,"y":0,"time":2,"flip":"","box":null}],"11":[{"key":"urban-0-13","x":0,"y":0,"time":-1,"flip":"","box":null}],"12":[{"key":"urban-0-13","x":0,"y":0,"time":2,"flip":"","box":null},{"key":"urban-0-12","x":0,"y":0,"time":3,"flip":"","box":null}],"20":[{"key":"urban-0-10","x":0,"y":-4,"time":5,"flip":"","box":null},{"key":"urban-0-1","x":0,"y":0,"time":5,"flip":"","box":null},{"key":"urban-0-10","x":0,"y":-4,"time":5,"flip":"","box":null},{"key":"urban-0-12","x":0,"y":0,"time":5,"flip":"","box":null}],"21":[{"key":"urban-0-12","x":0,"y":0,"time":5,"flip":"","box":null},{"key":"urban-0-10","x":0,"y":-3,"time":5,"flip":"","box":null},{"key":"urban-0-1","x":0,"y":0,"time":5,"flip":"","box":null},{"key":"urban-0-10","x":0,"y":-3,"time":5,"flip":"","box":null}],"40":[{"key":"urban-0-13","x":0,"y":0,"time":4,"flip":"","box":null}],"41":[{"key":"urban-0-11","x":0,"y":0,"time":10,"flip":"","box":null},{"key":"urban-0-1","x":0,"y":0,"time":-1,"flip":"","box":null}],"42":[{"key":"urban-0-11","x":0,"y":0,"time":10,"flip":"","box":null},{"key":"urban-0-1","x":0,"y":0,"time":-1,"flip":"","box":null}],"43":[{"key":"urban-0-11","x":0,"y":0,"time":10,"flip":"","box":null},{"key":"urban-0-1","x":0,"y":0,"time":-1,"flip":"","box":null}],"44":[{"key":"urban-0-0","x":0,"y":0,"time":6,"flip":"","box":null}],"45":[{"key":"urban-0-0","x":0,"y":0,"time":6,"flip":"","box":null}],"46":[{"key":"urban-0-0","x":0,"y":0,"time":6,"flip":"","box":null}],"47":[{"key":"urban-0-0","x":0,"y":0,"time":6,"flip":"","box":null}],"50":[{"key":"urban-0-11","x":0,"y":0,"time":10,"flip":"","box":null},{"key":"urban-0-1","x":0,"y":0,"time":-1,"flip":"","box":null}],"51":[{"key":"urban-0-11","x":0,"y":0,"time":10,"flip":"","box":null},{"key":"urban-0-1","x":0,"y":0,"time":-1,"flip":"","box":null}],"52":[{"key":"urban-0-13","x":0,"y":0,"time":4,"flip":"","box":null},{"key":"urban-0-1","x":0,"y":0,"time":3,"flip":"","box":null}],"60":[{"key":"urban-0-0","x":0,"y":0,"time":6,"flip":"","box":null}],"100":[{"key":"urban-0-10","x":0,"y":-4,"time":5,"flip":"","box":null},{"key":"urban-0-1","x":0,"y":0,"time":5,"flip":"","box":null},{"key":"urban-0-10","x":0,"y":-4,"time":5,"flip":"","box":null},{"key":"urban-0-12","x":0,"y":0,"time":5,"flip":"","box":null}],"105":[{"key":"urban-0-0","x":0,"y":0,"time":6,"flip":"","box":null}],"120":[{"key":"urban-0-9a","x":0,"y":0,"time":7,"flip":"","box":null},{"key":"urban-0-9b","x":0,"y":0,"time":7,"flip":"","box":null},{"key":"urban-0-9c","x":0,"y":0,"time":7,"flip":"","box":null},{"key":"urban-0-9","x":0,"y":0,"time":9,"flip":"","box":null}],"121":[{"key":"urban-0-9a","x":0,"y":0,"time":7,"flip":"","box":null},{"key":"urban-0-9b","x":0,"y":0,"time":7,"flip":"","box":null},{"key":"urban-0-9c","x":0,"y":0,"time":7,"flip":"","box":null},{"key":"urban-0-9","x":0,"y":0,"time":9,"flip":"","box":null}],"122":[{"key":"urban-0-1","x":0,"y":0,"time":6,"flip":"","box":null}],"130":[{"key":"urban-0-9a","x":0,"y":0,"time":-1,"flip":"","box":null}],"131":[{"key":"urban-0-9a","x":0,"y":0,"time":7,"flip":"","box":null},{"key":"urban-0-9b","x":0,"y":0,"time":7,"flip":"","box":null},{"key":"urban-0-9c","x":0,"y":0,"time":7,"flip":"","box":null},{"key":"urban-0-9","x":0,"y":0,"time":9,"flip":"","box":null}],"132":[{"key":"urban-0-1","x":0,"y":0,"time":-1,"flip":"","box":null}],"140":[{"key":"urban-0-9a","x":0,"y":0,"time":7,"flip":"","box":null},{"key":"urban-0-9b","x":0,"y":0,"time":7,"flip":"","box":null},{"key":"urban-0-9c","x":0,"y":0,"time":7,"flip":"","box":null},{"key":"urban-0-9","x":0,"y":0,"time":9,"flip":"","box":null}],"141":[{"key":"urban-0-9a","x":0,"y":0,"time":7,"flip":"","box":null},{"key":"urban-0-9b","x":0,"y":0,"time":7,"flip":"","box":null},{"key":"urban-0-9c","x":0,"y":0,"time":7,"flip":"","box":null},{"key":"urban-0-9","x":0,"y":0,"time":9,"flip":"","box":null}],"142":[{"key":"urban-0-1","x":0,"y":0,"time":6,"flip":"","box":null}],"150":[{"key":"urban-0-9a","x":0,"y":0,"time":7,"flip":"","box":null},{"key":"urban-0-9b","x":0,"y":0,"time":7,"flip":"","box":null},{"key":"urban-0-9c","x":0,"y":0,"time":7,"flip":"","box":null},{"key":"urban-0-9","x":0,"y":0,"time":9,"flip":"","box":null}],"151":[{"key":"urban-0-9a","x":0,"y":0,"time":7,"flip":"","box":null},{"key":"urban-0-9b","x":0,"y":0,"time":7,"flip":"","box":null},{"key":"urban-0-9c","x":0,"y":0,"time":7,"flip":"","box":null},{"key":"urban-0-9","x":0,"y":0,"time":9,"flip":"","box":null}],"152":[{"key":"urban-0-1","x":0,"y":0,"time":6,"flip":"","box":null}],"153":[{"key":"urban-0-1","x":0,"y":0,"time":6,"flip":"","box":null}],"154":[{"key":"urban-0-1","x":0,"y":0,"time":6,"flip":"","box":null}],"155":[{"key":"urban-0-1","x":0,"y":0,"time":6,"flip":"","box":null}],"170":[{"key":"urban-0-13","x":0,"y":0,"time":-1,"flip":"","box":null}],"175":[{"key":"urban-0-13","x":0,"y":0,"time":-1,"flip":"","box":null}],"180":[{"key":"urban-0-15","x":0,"y":0,"time":-1,"flip":"","box":null}],"181":[{"key":"urban-0-15","x":0,"y":0,"time":-1,"flip":"","box":null}],"190":[{"key":"urban-0-0","x":0,"y":0,"time":6,"flip":"","box":null}],"195":[{"key":"urban-0-0","x":0,"y":0,"time":6,"flip":"","box":null}],"200":[{"key":"urban-lp-0","x":0,"y":0,"time":5,"flip":"","box":null},{"key":"urban-lp-1","x":6,"y":0,"time":7,"flip":"","box":[135,-352,368,-295]},{"key":"urban-lp-0","x":0,"y":0,"time":8,"flip":"","box":null}],"220":[{"key":"urban-rp-0","x":-4,"y":0,"time":9,"flip":"","box":null},{"key":"urban-rp-1","x":12,"y":0,"time":7,"flip":"","box":[110,-326,368,-238]},{"key":"urban-hp-follow","x":8,"y":0,"time":7,"flip":"","box":null},{"key":"urban-lp-0","x":0,"y":0,"time":6,"flip":"","box":null}],"225":[{"key":"urban-0-14","x":4,"y":0,"time":12,"flip":"","box":null},{"key":"urban-0-1","x":-2,"y":0,"time":5,"flip":"","box":null}],"230":[{"key":"urban-0-12","x":-4,"y":0,"time":6,"flip":"","box":null},{"key":"urban-0-6","x":8,"y":0,"time":10,"flip":"","box":[60,-315,224,-100]},{"key":"urban-0-1","x":0,"y":0,"time":7,"flip":"","box":null}],"235":[{"key":"urban-0-14","x":6,"y":0,"time":12,"flip":"","box":null},{"key":"urban-0-1","x":0,"y":0,"time":6,"flip":"","box":null}],"240":[{"key":"urban-0-9","x":0,"y":0,"time":6,"flip":"","box":null},{"key":"urban-0-1","x":0,"y":0,"time":5,"flip":"","box":null},{"key":"urban-0-1","x":0,"y":0,"time":5,"flip":"","box":null}],"250":[{"key":"urban-rk-0","x":0,"y":0,"time":5,"flip":"","box":null},{"key":"urban-lk-1","x":8,"y":0,"time":7,"flip":"","box":[130,-145,392,-16]},{"key":"urban-rk-0","x":0,"y":0,"time":6,"flip":"","box":null}],"260":[{"key":"urban-rk-0","x":0,"y":0,"time":7,"flip":"","box":null},{"key":"urban-rk-1","x":46,"y":0,"time":8,"flip":"","box":[38,-312,168,-140]},{"key":"urban-rk-0","x":0,"y":0,"time":6,"flip":"","box":null}],"270":[{"key":"urban-0-9","x":-6,"y":0,"time":4,"flip":"","box":null},{"key":"urban-0-9c","x":16,"y":0,"time":7,"flip":"H","box":[50,-285,195,-110]},{"key":"urban-0-9","x":0,"y":0,"time":5,"flip":"","box":null},{"key":"urban-0-1","x":0,"y":0,"time":8,"flip":"","box":null}],"5000":[{"key":"urban-0-14","x":0,"y":0,"time":7,"flip":"","box":null}],"5001":[{"key":"urban-0-14","x":0,"y":0,"time":7,"flip":"","box":null}],"5002":[{"key":"urban-0-14","x":0,"y":0,"time":7,"flip":"","box":null}],"5005":[{"key":"urban-0-14","x":0,"y":0,"time":5,"flip":"","box":null},{"key":"urban-0-1","x":0,"y":0,"time":-1,"flip":"","box":null}],"5006":[{"key":"urban-0-14","x":0,"y":0,"time":5,"flip":"","box":null},{"key":"urban-0-1","x":0,"y":0,"time":-1,"flip":"","box":null}],"5007":[{"key":"urban-0-14","x":0,"y":0,"time":5,"flip":"","box":null},{"key":"urban-0-1","x":0,"y":0,"time":-1,"flip":"","box":null}],"5010":[{"key":"urban-0-14","x":0,"y":0,"time":7,"flip":"","box":null}],"5011":[{"key":"urban-0-14","x":0,"y":0,"time":7,"flip":"","box":null}],"5012":[{"key":"urban-0-14","x":0,"y":0,"time":7,"flip":"","box":null}],"5015":[{"key":"urban-0-14","x":0,"y":0,"time":5,"flip":"","box":null},{"key":"urban-0-1","x":0,"y":0,"time":-1,"flip":"","box":null}],"5016":[{"key":"urban-0-14","x":0,"y":0,"time":5,"flip":"","box":null},{"key":"urban-0-1","x":0,"y":0,"time":-1,"flip":"","box":null}],"5017":[{"key":"urban-0-14","x":0,"y":0,"time":5,"flip":"","box":null},{"key":"urban-0-1","x":0,"y":0,"time":-1,"flip":"","box":null}],"5020":[{"key":"urban-0-13","x":0,"y":0,"time":6,"flip":"","box":null}],"5021":[{"key":"urban-0-13","x":0,"y":0,"time":6,"flip":"","box":null}],"5022":[{"key":"urban-0-13","x":0,"y":0,"time":6,"flip":"","box":null}],"5030":[{"key":"urban-0-14","x":0,"y":0,"time":6,"flip":"","box":null}],"5035":[{"key":"urban-0-14","x":0,"y":0,"time":6,"flip":"","box":null}],"5040":[{"key":"urban-0-14","x":0,"y":0,"time":6,"flip":"","box":null}],"5050":[{"key":"urban-0-14","x":0,"y":0,"time":6,"flip":"","box":null}],"5060":[{"key":"urban-0-14","x":0,"y":0,"time":6,"flip":"","box":null}],"5070":[{"key":"urban-0-14","x":0,"y":0,"time":6,"flip":"","box":null}],"5080":[{"key":"urban-0-3","x":0,"y":0,"time":6,"flip":"","box":null}],"5090":[{"key":"urban-0-3","x":0,"y":0,"time":6,"flip":"","box":null}],"5100":[{"key":"urban-0-3","x":0,"y":0,"time":6,"flip":"","box":null}],"5101":[{"key":"urban-0-3","x":0,"y":0,"time":6,"flip":"","box":null}],"5102":[{"key":"urban-0-3","x":0,"y":0,"time":6,"flip":"","box":null}],"5103":[{"key":"urban-0-3","x":0,"y":0,"time":6,"flip":"","box":null}],"5104":[{"key":"urban-0-3","x":0,"y":0,"time":6,"flip":"","box":null}],"5110":[{"key":"urban-0-3","x":0,"y":0,"time":-1,"flip":"","box":null}],"5111":[{"key":"urban-0-3","x":0,"y":0,"time":6,"flip":"","box":null}],"5112":[{"key":"urban-0-3","x":0,"y":0,"time":6,"flip":"","box":null}],"5120":[{"key":"urban-0-13","x":0,"y":0,"time":6,"flip":"","box":null},{"key":"urban-0-1","x":0,"y":0,"time":5,"flip":"","box":null}],"5150":[{"key":"urban-0-3","x":0,"y":0,"time":-1,"flip":"","box":null}],"5160":[{"key":"urban-0-3","x":0,"y":0,"time":6,"flip":"","box":null}],"5170":[{"key":"urban-0-3","x":0,"y":0,"time":6,"flip":"","box":null}],"5200":[{"key":"urban-0-0","x":0,"y":0,"time":6,"flip":"","box":null}],"5210":[{"key":"urban-0-0","x":0,"y":0,"time":6,"flip":"","box":null}],"5300":[{"key":"urban-0-0","x":0,"y":0,"time":6,"flip":"","box":null}],"5500":[{"key":"urban-0-0","x":0,"y":0,"time":6,"flip":"","box":null}]},"maslo":{"0":[{"key":"maslo-0-0","x":0,"y":0,"time":18,"flip":"","box":null},{"key":"maslo-0-0","x":0,"y":2,"time":10,"flip":"","box":null},{"key":"maslo-0-0","x":0,"y":0,"time":18,"flip":"","box":null},{"key":"maslo-0-0","x":0,"y":1,"time":10,"flip":"","box":null}],"11":[{"key":"maslo-0-13","x":0,"y":0,"time":-1,"flip":"","box":null}],"20":[{"key":"maslo-0-0","x":0,"y":0,"time":6,"flip":"","box":null},{"key":"maslo-0-10","x":0,"y":0,"time":6,"flip":"","box":null},{"key":"maslo-0-0","x":0,"y":0,"time":6,"flip":"","box":null},{"key":"maslo-0-10","x":-2,"y":0,"time":6,"flip":"","box":null}],"21":[{"key":"maslo-0-10","x":-2,"y":0,"time":6,"flip":"","box":null},{"key":"maslo-0-0","x":0,"y":0,"time":6,"flip":"","box":null},{"key":"maslo-0-10","x":0,"y":0,"time":6,"flip":"","box":null},{"key":"maslo-0-0","x":0,"y":0,"time":6,"flip":"","box":null}],"50":[{"key":"maslo-0-11","x":0,"y":0,"time":10,"flip":"","box":null},{"key":"maslo-0-11","x":0,"y":0,"time":-1,"flip":"","box":null}],"121":[{"key":"maslo-0-13","x":0,"y":0,"time":-1,"flip":"","box":null}],"131":[{"key":"maslo-0-13","x":0,"y":0,"time":-1,"flip":"","box":null}],"150":[{"key":"maslo-0-12","x":0,"y":0,"time":6,"flip":"","box":null}],"180":[{"key":"maslo-0-15","x":0,"y":0,"time":-1,"flip":"","box":null}],"200":[{"key":"maslo-0-0","x":0,"y":0,"time":5,"flip":"","box":null},{"key":"maslo-0-3","x":0,"y":0,"time":5,"flip":"","box":[70,-390,240,-340]},{"key":"maslo-0-0","x":0,"y":0,"time":10,"flip":"","box":null}],"220":[{"key":"maslo-0-0","x":0,"y":0,"time":11,"flip":"","box":null},{"key":"maslo-0-4","x":6,"y":0,"time":6,"flip":"","box":[70,-390,250,-330]},{"key":"maslo-0-0","x":0,"y":0,"time":9,"flip":"","box":null}],"230":[{"key":"maslo-0-0","x":0,"y":0,"time":7,"flip":"","box":null},{"key":"maslo-0-6","x":5,"y":0,"time":8,"flip":"","box":[50,-375,195,-170]},{"key":"maslo-0-6","x":0,"y":0,"time":6,"flip":"","box":null}],"250":[{"key":"maslo-0-11","x":0,"y":0,"time":7,"flip":"","box":null},{"key":"maslo-0-7","x":0,"y":0,"time":5,"flip":"","box":[65,-175,340,-105]},{"key":"maslo-0-11","x":0,"y":0,"time":4,"flip":"","box":null},{"key":"maslo-0-0","x":0,"y":0,"time":6,"flip":"","box":null}],"260":[{"key":"maslo-0-11","x":0,"y":0,"time":12,"flip":"","box":null},{"key":"maslo-0-8","x":0,"y":0,"time":6,"flip":"","box":[65,-345,305,-270]},{"key":"maslo-0-11","x":0,"y":0,"time":6,"flip":"","box":null},{"key":"maslo-0-0","x":0,"y":0,"time":9,"flip":"","box":null}],"5000":[{"key":"maslo-0-14","x":0,"y":0,"time":7,"flip":"","box":null}],"5030":[{"key":"maslo-0-5","x":0,"y":0,"time":6,"flip":"","box":null}],"5150":[{"key":"maslo-defeat","x":0,"y":0,"time":-1,"flip":"","box":null}]}}};
+
+// Patlach raises his guard, then returns through the middle pose.
+window.fightArt.sprites['flint-stance'] = {
+  url: 'assets/characters/flint/flint-stance.png', w: 2172, h: 724, x: 0, y: 0
+};
+window.fightArt.animations.flint[0] = [
+  [0, 365, 14], [724, 365, 10], [1448, 365, 14], [724, 365, 10]
+].map(([sx, centerX, time]) => ({
+  key: 'flint-stance', x: 0, y: 0, flip: '', box: null, time, sx, centerX
+}));
+
+// Patlach's haircut. Local coordinates follow the tie, including the head tilt.
+{
+  const raised = 'M-122 -70 H-3 V-16 Q-10 -4 -6 15 L-10 26 L-28 31 H-122 Z';
+  const high = 'M-122 -68 H-3 V-16 Q-10 -4 -7 5 L-18 6 L-54 25 H-122 Z';
+  const longTips = 'M-122 -70 H-3 V-15 Q-10 0 -5 16 L-22 38 L-84 64 H-122 Z';
+  const crouched = 'M-122 -66 H-3 V-15 Q-10 0 -6 15 L-19 29 L-91 45 H-122 Z';
+  const landing = 'M-122 -95 H-2 V-15 Q-10 0 -5 16 L-12 26 L-31 34 L-56 36 L-122 56 Z';
+  const airborne = 'M-122 -111 H-2 V-15 Q-10 0 -5 16 L-18 35 H-122 Z';
+  const styles = {
+    'flint-0-0': [[237,41,.63,-.04,'M-63 -29 H-4 V12 L-12 54 H-63 Z']],
+    'flint-0-1': [[243,78,.65,.16,'M-64 -34 H-3 V10 L-8 39 H-64 Z']],
+    'flint-0-3': [[27,103,.62,-1.34,'M-55 -50 H-1 V-5 Q-11 0 -6 12 L-19 48 H-55 Z']],
+    'flint-0-5': [[75,114,.62,-.9,'M-71 -37 H-4 V16 L-18 41 H-71 Z']],
+    'flint-0-6': [[337,41,.74,.39,'M-106 -56 H-5 V12 L-20 21 L-48 17 L-105 41 Z']],
+    'flint-0-10': [[110,42,.73,.01]],
+    'flint-0-12': [[47,33,.73,.02,'M-82 -39 H-4 V18 L-5 72 H-82 Z']],
+    'flint-0-13': [[124,34,.72,.07,'M-69 -40 H-3 V12 L-4 32 L-19 36 L-41 32 H-69 Z']],
+    'flint-0-14': [[42,71,.66,-.83,'M-102 -40 H-3 V10 L-17 42 H-102 Z',-.44,'M47 54 Q48 48 59 49 L66 56 L62 67 L49 64 Z']],
+    'flint-stance': [
+      [320,70,1,0], [724+310,68,.99,0,raised], [1448+323,69,.96,-.035,high]
+    ],
+    'flint-step': [
+      [243,48,.70,0], [512+243,48,.68,0], [1024+215,48,.68,0],
+      [248,512+49,.71,0], [512+246,512+49,.70,0], [1024+216,512+49,.68,0]
+    ],
+    'flint-guard': [
+      [242,139,.70,.14], [512+233,68,.69,.07], [1024+234,68,.63,.1],
+      [277,512+199,.71,.21,crouched], [512+277,512+200,.71,.18,crouched], [1024+277,512+200,.71,.18,crouched]
+    ],
+    'flint-punch': [
+      [423,47,.66,.01,raised], [887+423,47,.64,-.05],
+      [447,444+52,.68,.05], [887+473,444+53,.76,.06]
+    ],
+    'flint-kick': [
+      [400,44,.57,.02,longTips], [887+316,49,.52,.02,longTips],
+      [401,444+49,.57,-.03,longTips], [887+272,444+71,.55,-.15,longTips]
+    ],
+    'flint-jump': [
+      [310,52,.78,0,longTips], [630+276,72,.80,.16,airborne],
+      [318,610+87,.87,.28,airborne], [630+292,610+239,.79,.38,landing]
+    ]
+  };
+  const hairline = new Path2D('M7 3 Q34 -22 69 -15 Q64 -9 69 2 L56 13 L46 10 Q37 3 30 9 Q25 15 27 24 L20 28 Q10 20 7 3 Z');
+  function haircut(c, image, [x,y,size,tilt,edge,templeTilt=0,ear], top) {
+    c.save();
+    // Exclude the overlapping ear on impact and the neighbouring jump cell.
+    const visible = new Path2D(ear || '');
+    visible.rect(0,top,image.width,image.height-top);
+    c.clip(visible,'evenodd');
+    c.translate(x,y);
+    c.rotate(tilt);
+    c.scale(size,size);
+    // Keep the band and the raised fist in the original pose.
+    c.save();
+    const tail = new Path2D(edge || 'M-122 -68 H-3 V-15 Q-10 0 -5 16 L-14 32 H-122 Z');
+    c.clip(tail);
+    c.clearRect(-124,-114,144,184);
+    c.scale(.8,.87);
+    c.clip(tail);
+    c.rotate(-tilt);
+    c.scale(1/size,1/size);
+    c.drawImage(image,0,top,image.width,image.height-top,-x,top-y,image.width,image.height-top);
+    c.restore();
+
+    c.rotate(templeTilt);
+    c.clip(hairline);
+    const skin = c.createRadialGradient(57,1,2,52,1,46);
+    skin.addColorStop(0,'#ffca8b');
+    skin.addColorStop(.4,'#e5a060');
+    skin.addColorStop(.75,'#ad6842');
+    skin.addColorStop(1,'#572d20');
+    c.fillStyle = skin;
+    c.fillRect(6,-22,66,54);
+    for (let j=-16;j<29;j+=2) for (let i=7;i<70;i+=2) {
+      const grain = ((i*781 + j*123 + i*j*97) >>> 3) & 31;
+      c.fillStyle = grain<13 ? '#49251854' : '#ffe3a852';
+      c.fillRect(i+(grain%3)*.5,j+(grain&1),1.3,1.3);
+    }
+    c.strokeStyle = '#6f381cad';
+    c.lineWidth = 3;
+    c.stroke(new Path2D('M7 3 Q34 -22 69 -15'));
+    c.restore();
+  }
+
+  const cache = new WeakMap();
+  window.fightArt.flintSheet = key => {
+    const image = window.fightArt.sprites[key].image;
+    if (!styles[key]) return image;
+    if (!cache.has(image)) {
+      const sheet = document.createElement('canvas');
+      sheet.width = image.width;
+      sheet.height = image.height;
+      const c = sheet.getContext('2d');
+      c.drawImage(image,0,0);
+      for (const pose of styles[key]) {
+        const top = key === 'flint-jump' && pose[1] >= 610 ? 610 : 0;
+        haircut(c,image,pose,top);
+      }
+      cache.set(image,sheet);
+    }
+    return cache.get(image);
+  };
+}
+
+// Patlach's hit reactions and knockout. All contact points are cell-relative.
+{
+  const { sprites, animations: { flint } } = window.fightArt;
+  sprites['flint-hit'] = {
+    url:'assets/characters/flint/flint-hit.png', w:2172, h:724, x:0, y:0
+  };
+  sprites['flint-knockdown'] = {
+    url:'assets/characters/flint/flint-knockdown.png', w:793, h:1983, x:0, y:0
+  };
+
+  // Both reactions fit the existing 13 ticks of hit stun. Hold the recovery
+  // frame until the fighter acts again, including on the last tick of stun.
+  const hit = (sx, width, centerX, time) => ({
+    key:'flint-hit', sx, sy:48, width, height:652, footY:634, centerX,
+    scale:.755, time, box:null
+  });
+  flint[5000] = [hit(22,436,222,5), hit(458,409,207,-1)];
+  flint[5002] = [hit(867,440,219,3), hit(1307,421,202,5), hit(1728,432,206,-1)];
+
+  const fall = (sy, height, centerX, footY, time) => ({
+    key:'flint-knockdown', sx:0, sy, width:793, height, centerX, footY,
+    scale:.625, time, box:null
+  });
+  flint[5030] = [fall(0,556,345,530,16), fall(575,357,355,342,-1)];
+  // Contact, bounce, rest. The last cel also serves as the timeout pose.
+  flint[5150] = [
+    fall(932,466,366,435,5), fall(1398,333,336,304,8), fall(1740,243,374,223,-1)
+  ];
+}
+
+// Patlach's victory. Positions are in the first stance cell, facing right.
+{
+  const { sprites, animations: { flint } } = window.fightArt;
+  const stance = flint[0][0];
+  const pose = (ex, ey, wx, wy, grip, tip) => ({ ex, ey, wx, wy, grip, tip });
+  const lift = [
+    pose(461, 282, 519, 359, -.10),
+    pose(461, 283, 532, 345, -.30),
+    pose(462, 285, 547, 326, -.55),
+    pose(465, 287, 558, 298, -.85),
+    pose(470, 287, 563, 267, -1.14),
+    pose(477, 286, 559, 239, -1.42),
+    pose(486, 283, 548, 213, -1.69),
+    pose(498, 278, 532, 192, -1.90),
+    pose(511, 270, 511, 179, null, [467, 124]),
+    pose(523, 259, 495, 174, null, [442, 116])
+  ];
+  // The elbow drops first on release. The wrist follows a shorter arc back.
+  const lower = [
+    pose(532, 246, 490, 163, null, [435, 108]),
+    pose(524, 260, 499, 173, null, [449, 123]),
+    pose(511, 274, 512, 185, null, [475, 139]),
+    pose(496, 283, 523, 198, -1.88),
+    pose(483, 289, 534, 215, -1.68),
+    pose(473, 292, 544, 237, -1.45),
+    pose(465, 293, 552, 264, -1.15),
+    pose(460, 292, 551, 294, -.88),
+    pose(458, 290, 543, 321, -.54),
+    pose(458, 286, 531, 344, -.30),
+    pose(460, 283, 517, 360, -.08)
+  ];
+  // Interpolate the joint positions, keeping the fist closed until the reach.
+  function motion(keys, drop) {
+    const frames = [];
+    for (let i=0; i<keys.length; i++) {
+      const current = keys[i], next = keys[i+1];
+      if (!next || Boolean(current.tip) !== Boolean(next.tip)) {
+        frames.push(reach(current, drop));
+        continue;
+      }
+      const mid = key => (current[key] + next[key])/2;
+      const tip = current.tip?.map((v,j) => (v + next.tip[j])/2);
+      frames.push(reach(current,drop,1),reach(pose(mid('ex'),mid('ey'),mid('wx'),mid('wy'),
+        tip ? null : mid('grip'),tip),drop,1));
+    }
+    return frames;
+  }
+  const rest = (time, drop) => ({ ...stance, time, drop });
+  const reach = (arm, drop, time = 2) => ({ ...stance, time, drop, arm });
+  // Tip and bridge travel together. The lenses settle before the finger leaves.
+  const push = (drop,time) => reach(pose(534-drop*.18, 240+drop, 483, 159+drop,
+    null, [425, 100+drop]), drop, time);
+  flint[180] = flint[181] = [
+    rest(2,0), rest(2,3), rest(2,7), rest(2,10),
+    ...motion(lift,10),
+    push(10,5), push(9,2), push(6,2), push(3,2), push(1,2), push(0,8),
+    ...motion(lower,0),
+    { ...stance, time:66, drop:0, smirk:true }
+  ];
+
+  // The lens rims pivot down from the ear. Keep the pupils and nose fixed.
+  function drawGlasses(c, drop) {
+    c.save();
+    c.lineCap = 'round';
+    c.lineJoin = 'round';
+    const line = (d, color, width) => {
+      c.strokeStyle = color;
+      c.lineWidth = width;
+      c.stroke(new Path2D(d));
+    };
+    // Restore the skin under the original wire rims, without moving facial pixels.
+    line('M368 84 L397 95', '#ec9e5e', 4.3);
+    line('M398 94 Q397 109 406 109 Q414 109 419 96', '#f4b77e', 5);
+    line('M419 96 L425 94', '#b96b40', 5);
+    c.fillStyle = '#e39a63';
+    c.fill(new Path2D('M422 90 L430 84 L432 95 L431 105 L430 110 L424 98 Z'));
+    line('M433 80 Q437 87 431 99 L431 104','#4a281a',2.4);
+    line('M426 92 L432 89','#391c12',3);
+    line('M398 94 Q404 89 411 92','#341c14',2.5);
+    // Keep the sidepiece pinned above the ear.
+    line('M367 84 L' + (398+drop*.15) + ' ' + (95+drop),'#271d18',2.1);
+    c.translate(drop*.15, drop);
+    for (const [shape, tint] of [['M398 95 Q400 85 413 87 Q423 88 419 97 Q414 110 405 109 Q396 108 398 95 Z', 'rgba(185,221,226,.20)'],
+                         ['M425 94 Q430 82 439 83 Q447 85 442 97 Q439 107 431 107 Q425 106 425 94 Z', 'rgba(196,190,170,.58)']]) {
+      const rim = new Path2D(shape);
+      c.fillStyle = tint;
+      c.fill(rim);
+      c.strokeStyle = '#211b18';
+      c.lineWidth = 2.4;
+      c.stroke(rim);
+    }
+    line('M419 94 Q422 92 425 94','#221914',3.3);
+    line('M400 102 L407 94 M434 98 L440 91','rgba(255,255,237,.68)',2);
+    c.restore();
+  }
+
+  // Composite before the game applies its colour filter, once per pose.
+  let cell, lastFrame;
+  window.fightArt.drawFlintVictory = (target, frame) => {
+    if (!cell) {
+      cell = document.createElement('canvas');
+      cell.width = cell.height = 724;
+    }
+    if (frame !== lastFrame) {
+      const c = cell.getContext('2d');
+      c.clearRect(0, 0, 724, 724);
+      renderVictory(c, frame);
+      lastFrame = frame;
+    }
+    target.drawImage(cell, 0, 0);
+  };
+
+  function renderVictory(c, frame) {
+    const {arm,drop} = frame;
+    c.save();
+    if (arm) {
+      drawArm(c, arm);
+      c.clip(new Path2D('M0 0 H724 V147 H420 L413 165 Q436 175 430 206 Q426 228 414 235 L409 249 L413 314 L494 440 H724 V724 H0 Z'));
+    }
+    if (drop != null) c.clip(new Path2D('M0 0 H724 V79 H434 L430 103 L432 110 H724 V724 H0 Z'));
+    c.drawImage(window.fightArt.flintSheet('flint-stance'),0,0,724,724,0,0,724,724);
+    c.restore();
+    if (drop != null) drawGlasses(c,drop);
+    if (!arm) return;
+    c.save();
+    if (arm.tip) {
+      const [x,y] = arm.tip;
+      const dx = x-arm.wx, dy = y-arm.wy;
+      const scale = Math.hypot(dx,dy)/Math.hypot(35,40);
+      c.translate(x,y);
+      c.rotate(Math.atan2(dy,dx)-Math.atan2(-40,-35));
+      c.scale(-scale,scale);
+      c.translate(-316,-6);
+      c.clip(new Path2D('M268 42 L274 0 H332 V61 L280 63 Q273 52 268 42 Z'));
+      c.drawImage(sprites['flint-0-15'].image,0,0);
+    } else {
+      c.translate(arm.wx,arm.wy);
+      if (arm.grip < -.65) {
+        c.rotate(arm.grip + 1.42);
+        c.scale(1.48,1.48);
+        c.translate(-535,-163);
+        c.clip(new Path2D('M519 126 H570 V172 Q546 181 531 172 L520 161 Z'));
+        c.drawImage(sprites['flint-punch'].image,0,0);
+      } else {
+        c.rotate(arm.grip);
+        c.translate(-511,-366);
+        c.clip(new Path2D('M494 373 Q505 359 524 361 L570 396 V439 H501 L486 393 Z'));
+        c.drawImage(sprites['flint-stance'].image,0,0,724,724,0,0,724,724);
+      }
+    }
+    c.restore();
+  }
+
+  // Project the stance biceps and the three forearm views along the moving arm.
+  // The elbow crease belongs to the flexed view, so it only appears on a bend.
+  // Columns run from the stance elbow to the armpit and outer shoulder.
+  const stanceBasis = new DOMMatrix([414-461,236-282,464-461,201-282,0,0]).inverse();
+  function drawArm(c, arm) {
+    const {ex,ey,wx,wy} = arm;
+    const lift = Math.max(0, Math.min(1, (ex-461)/73));
+    // Keep the triceps attached at the armpit while the elbow comes forward.
+    const ax = 414 + 7*lift, ay = 236 - 7*lift;
+    const bx = 464 - 4*lift, by = 201 - 30*lift;
+    const projected = new DOMMatrix([ax-ex,ay-ey,bx-ex,by-ey,ex,ey]).multiply(stanceBasis);
+    c.save();
+    c.transform(projected.a, projected.b, projected.c, projected.d, ex, ey);
+    c.translate(-461,-282);
+    c.clip(new Path2D(`M432 193 L464 196 Q484 225 476 266 Q473 284 454 ${302-9*lift}
+      Q422 290 414 265 Q410 249 415 235 Q426 222 432 193 Z`));
+    c.drawImage(sprites['flint-stance'].image,0,0);
+    c.restore();
+
+    // Cast the shoulder's shadow onto the flexed biceps.
+    c.save();
+    c.globalCompositeOperation = 'source-atop';
+    c.globalAlpha = .68*lift;
+    const shade = c.createRadialGradient(449,196,17,449,196,33);
+    shade.addColorStop(0,'rgba(61,21,9,.85)');
+    shade.addColorStop(1,'rgba(61,21,9,0)');
+    c.fillStyle = shade;
+    c.fillRect(409,156,80,80);
+    c.restore();
+
+    // Roll the deltoid forward with the upper arm, anchored at the collarbone.
+    c.save();
+    c.clip(new Path2D('M406 141 H442 V184 L445 198 Q437 211 429 215 L414 204 Z'));
+    c.drawImage(sprites['flint-stance'].image,0,0);
+    c.restore();
+    c.save();
+    c.translate(431+3*lift,178+lift);
+    c.scale(1+.10*lift,1+.11*lift);
+    c.rotate(-lift*.29);
+    c.translate(-431,-178);
+    c.clip(new Path2D('M409 154 L424 145 H473 V199 Q465 217 448 211 Q430 209 428 199 Q428 185 410 170 Z'));
+    c.drawImage(sprites['flint-stance'].image,0,0);
+    c.restore();
+
+    const forearm = Math.atan2(wy-ey,wx-ex);
+    const length = Math.hypot(wx-ex,wy-ey);
+    c.save();
+    c.translate(ex,ey);
+    c.rotate(forearm);
+    if (arm.grip != null && arm.grip > -.65) {
+      c.scale(length/98,1);
+      c.rotate(-Math.atan2(84,50));
+      c.translate(-461,-282);
+      c.clip(new Path2D('M436 276 Q446 286 467 276 L480 265 L530 310 L534 366 L491 382 L438 318 Q431 295 436 276 Z'));
+      c.drawImage(sprites['flint-stance'].image,0,0);
+    } else if (arm.grip != null && arm.grip > -1.78) {
+      c.scale(length/51,1.49);
+      c.rotate(-Math.atan2(-19,47));
+      c.translate(-490,-184);
+      c.clip(new Path2D('M482 169 Q495 159 514 161 L526 159 L538 179 L509 208 H485 Q469 189 482 169 Z'));
+      c.drawImage(sprites['flint-punch'].image,0,0);
+    } else {
+      c.scale(length/50,1.40);
+      c.rotate(-Math.atan2(-50,2));
+      c.translate(-556,-628);
+      c.clip(new Path2D('M546 582 L566 579 L583 607 L570 655 L541 642 Q523 622 546 582 Z'));
+      c.drawImage(sprites['flint-punch'].image,0,0);
+    }
+    c.restore();
+  }
+
+}
+
+// Patlach: contact, weight transfer and passing pose on each side.
+window.fightArt.sprites['flint-step'] = {
+  url: 'assets/characters/flint/flint-step.png', w: 1536, h: 1024, x: 0, y: 0
+};
+window.fightArt.animations.flint[20] = [
+  [0, 0, 235, 489, 8], [512, 0, 235, 491, 9], [1024, 0, 205, 492, 9],
+  [0, 512, 241, 489, 8], [512, 512, 238, 492, 9], [1024, 512, 208, 493, 9]
+].map(([sx, sy, centerX, footY, time]) => ({
+  key: 'flint-step', x: 0, y: 0, flip: '', box: null, time, sx, sy, centerX, footY
+}));
+window.fightArt.animations.flint[21] = [...window.fightArt.animations.flint[20]].reverse();
+
+// Patlach's standing attacks. Each row has a wind-up and contact pose.
+// Preserve the startup, active and recovery ticks of the original moves.
+{
+  const { sprites, animations: { flint } } = window.fightArt;
+  for (const key of ['flint-punch', 'flint-kick']) {
+    sprites[key] = { url: 'assets/characters/flint/' + key + '.png', w: 1774, h: 887, x: 0, y: 0 };
+  }
+  function strike(key, sy, anchors, timing, box) {
+    const [start, active, retract, reset] = timing;
+    const pose = (sx, centerX, footY, time, hit = null) => ({
+      key, sx, sy, centerX, footY, time, box: hit, x: 0, y: 0, flip: ''
+    });
+    const ready = pose(0, anchors[0], anchors[1], start);
+    return [
+      ready, pose(887, anchors[2], anchors[3], active, box),
+      { ...ready, time: retract }, { ...flint[0][0], time: reset }
+    ];
+  }
+  flint[200] = strike('flint-punch', 0, [431,434,433,434], [4,6,3,4], [45,-392,274,-333]);
+  flint[220] = strike('flint-punch', 444, [426,431,433,431], [8,7,4,4], [45,-386,297,-317]);
+  // Forward + A. Keep the 7/8/6 timing and the original world-space reach.
+  sprites['flint-lunge'] = {
+    url:'assets/characters/flint/flint-lunge.png', w:1536, h:1024, x:0, y:0
+  };
+  const lunge = (col, row, centerX, footY, time, box=null) => ({
+    key:'flint-lunge', sx:col*768, sy:row*512, width:768, height:512,
+    centerX, footY, scale:.98, time, x:0, y:0, flip:'', box
+  });
+  flint[230] = [
+    lunge(0,0,410,480,4),
+    lunge(1,0,397,480,3),
+    lunge(0,1,448,499,8,[55,-355,217,-160]),
+    lunge(1,1,342,500,6)
+  ];
+  flint[250] = strike('flint-kick', 0, [431,436,367,436], [5,6,4,5], [30,-354,298,-254]);
+  flint[260] = strike('flint-kick', 444, [434,428,349,428], [10,6,6,8], [36,-452,334,-301]);
+}
+
+// Patlach: hold the last pose until input changes.
+{
+  const { sprites, animations: { flint } } = window.fightArt;
+  sprites['flint-guard'] = { url: 'assets/characters/flint/flint-guard.png', w:1536, h:1024, x:0, y:0 };
+  sprites['flint-jump'] = { url: 'assets/characters/flint/flint-jump.png', w:1263, h:1246, x:0, y:0 };
+  const guard = (col, row, time = -1) => ({
+    key:'flint-guard', sx:col*512, sy:row*512, width:512, height:512, scale:.98,
+    centerX:256, footY:row ? 496 : 503, time, x:0, y:0, flip:'', box:null
+  });
+  const jump = (sx, sy, centerX, footY, time = -1) => ({
+    key:'flint-jump', sx, sy, width:630, height:sy ? 636 : 610, scale:.80,
+    centerX, footY, time, x:0, y:0, flip:'', box:null
+  });
+  flint[10] = flint[11] = [guard(0,0,4), guard(1,1,3), guard(0,1)];
+  flint[12] = [guard(1,1,3), guard(0,0,4)];
+  flint[120] = flint[121] = [guard(1,0,4), guard(2,0)];
+  flint[122] = [guard(1,0,4)];
+  flint[130] = flint[131] = [guard(1,1,4), guard(2,1)];
+  flint[132] = [guard(1,1,4)];
+  sprites['flint-guard-hit'] = {
+    url:'assets/characters/flint/flint-guard-hit.png', w:887, h:1774, x:0, y:0
+  };
+  // The boots stay planted as the forearms absorb the blow.
+  const absorb = (row, centerX, footY) => [
+    { key:'flint-guard-hit', sx:0, sy:row*887, width:887, height:887,
+      scale:.565, centerX, footY, time:5, box:null },
+    guard(2,row)
+  ];
+  flint[150] = absorb(0,448,875);
+  flint[151] = absorb(1,445,860);
+  flint[40] = [guard(0,0)];
+  flint[41] = flint[42] = flint[43] = flint[50] = flint[51] = flint[52] = [
+    jump(0,0,317,602,14), jump(630,0,283,579,20), jump(0,610,314,602)
+  ];
+  flint[44] = flint[45] = flint[46] = flint[47] = [jump(630,610,254,582,5), guard(0,0,4)];
+}

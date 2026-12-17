@@ -532,6 +532,7 @@ function reset() {
 
 function move(f, action) {
   if (f.action === action) return;
+  if (f.name === 'flint') f.previousAction = f.action;
   f.action = action;
   f.time = 0;
 }
@@ -829,7 +830,14 @@ function strike(f, victim, box, action) {
   victim.attack = 0;
   victim.dash = null;
   if (blocked && ROSTER[victim.name].rebound) victim.rebound = 38;
-  move(victim,blocked ? 150 : 5000);
+  if (victim.name === 'flint') {
+    const reaction = hitDamage >= 90 ? 5002 : 5000;
+    move(victim, blocked ? (victim.crouch ? 151 : 150) : reaction);
+    // Consecutive hits can retrigger the same pose before recovery ends.
+    victim.time = 0;
+  } else {
+    move(victim, blocked ? 150 : 5000);
+  }
   f.connected = true;
 
   const [minX, maxX] = currentBounds();
@@ -1170,6 +1178,7 @@ function update() {
       loser.y = 0;
       loser.vy = 0;
       move(loser, 5150);
+      if (loser.name === 'flint') loser.time = 13;
       move(winner, 180);
     }
     ko = {
@@ -1193,12 +1202,64 @@ function drawSprite(key, x,y,scale=1,face=1,flip='',rotation=0) {
   if (rotation) ctx.rotate(rotation);
   const sx = data.scaleX ?? data.scale ?? 1;
   const sy = data.scaleY ?? data.scale ?? 1;
-  ctx.drawImage(data.image,-data.x*sx,-data.y*sy,data.w*sx,data.h*sy);
+  const image = key.startsWith('flint-0-') ? window.fightArt.flintSheet(key) : data.image;
+  ctx.drawImage(image,-data.x*sx,-data.y*sy,data.w*sx,data.h*sy);
   ctx.restore();
 }
 
 function drawFighter(f) {
-  const frame=frameAt(framesFor(f.name,f.action),f.time,!f.attack && !f.stun);
+  let frame=frameAt(framesFor(f.name,f.action),f.time,!f.attack && !f.stun);
+  // Visual transitions only. Input, collisions and jump physics stay immediate.
+  if (f.name === 'flint' && !f.attack && !f.stun) {
+    if (f.action === 5030 && f.time === 0) {
+      // The final blow freezes on contact before the first physics step.
+      frame = animations.flint[5002][0];
+    } else if (f.action === 0 && f.vy < 0) frame = animations.flint[40][0];
+    else if (f.action === 0 && f.time < 10) {
+      const exit = {11:12, 131:12, 151:12, 121:122, 150:122, 50:44}[f.previousAction];
+      if (exit && f.time <= (exit === 44 ? 9 : exit === 12 ? 7 : 4)) {
+        frame = frameAt(animations.flint[exit], f.time - 1, false);
+      }
+    } else if (f.action === 11 && (f.previousAction === 131 || f.previousAction === 151)) {
+      frame = animations.flint[11][f.time < 4 ? 1 : 2];
+    } else if (f.action === 150 && f.block && f.cpu) {
+      // The AI also requests 150 to hold guard before any hit connects.
+      frame = animations.flint[121].at(-1);
+    } else if ((f.action === 121 && f.previousAction === 150) ||
+               (f.action === 131 && f.previousAction === 151)) {
+      frame = animations.flint[f.action].at(-1);
+    }
+  }
+  // CPU guard and blocked hits can use the standing action while crouched.
+  if (f.name === 'flint' && f.crouch && (f.action === 150 || f.action === 121)) {
+    frame = animations.flint[131].at(-1);
+  }
+  const striking = frame.key === 'flint-punch' || frame.key === 'flint-kick';
+  if (f.name === 'flint' && frame.sx != null) {
+    const walking = frame.key === 'flint-step';
+    const width = frame.width ?? (striking ? 887 : walking ? 512 : 724);
+    const height = frame.height ?? (striking ? 443 : width);
+    const scale = artScale * (frame.scale ?? (striking ? 1.10 : walking ? .97 : .67));
+    ctx.save();
+    ctx.filter = 'contrast(94%) saturate(88%) brightness(104%)';
+    // Keep the hips on the flight arc as the legs fold up. Release the
+    // extra height as the back approaches the floor, even on an aerial KO.
+    const tuck = frame === animations.flint[5030][1] ? Math.min(160, -f.y * 1.8) : 0;
+    ctx.translate(f.x, currentGround() + f.y - tuck * scale);
+    ctx.scale(scale * f.facing, scale);
+    ctx.translate(-frame.centerX, -(frame.footY ?? 710));
+    if (frame.drop != null) window.fightArt.drawFlintVictory(ctx, frame);
+    else {
+      const sheet = window.fightArt.flintSheet(frame.key);
+      ctx.drawImage(sheet, frame.sx, frame.sy ?? 0, width, height, 0, 0, width, height);
+    }
+    if (frame.smirk) {
+      ctx.fillStyle = '#71361b';
+      ctx.fill(new Path2D('M396 121 Q402 126 415 126 Q396 131 396 121'));
+    }
+    ctx.restore();
+    return;
+  }
   const shake = hitstop > 0 && f.stun ? Math.sin(hitstop * 2.4) * 5 * bodyScale : 0;
   ctx.save();
   ctx.translate(f.x+shake,currentGround()+f.y);
