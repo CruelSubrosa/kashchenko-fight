@@ -200,7 +200,7 @@ window.fightAudio = (() => {
   function buildArenaBus() {
     arenaGain = ctx.createGain();
     arenaGain.gain.value = 0;
-    arenaGain.connect(master);
+    arenaGain.connect(ambientGain);
 
     // Steady ventilation and computer fans.
     const room = ctx.createBiquadFilter();
@@ -435,14 +435,15 @@ window.fightAudio = (() => {
     const active = !muted && !document.hidden;
     master.gain.cancelScheduledValues(now);
     master.gain.setTargetAtTime(active ? 0.88 : 0, now, 0.08);
-    parkGain.gain.cancelScheduledValues(now);
-    penoGain.gain.cancelScheduledValues(now);
-    ozonGain.gain.cancelScheduledValues(now);
-    arenaGain.gain.cancelScheduledValues(now);
-    parkGain.gain.setTargetAtTime(locationId === 'park' ? 0.85 : 0, now, 0.22);
-    penoGain.gain.setTargetAtTime(locationId === 'peno' ? 0.95 : 0, now, 0.22);
-    ozonGain.gain.setTargetAtTime(locationId === 'ozon' ? 0.9 : 0, now, 0.22);
-    arenaGain.gain.setTargetAtTime(locationId === 'arena' ? 0.9 : 0, now, 0.22);
+    // Only the selected stage may be audible, including during menu transitions.
+    for (const [id, bus, volume] of [
+      ['park', parkGain, 0.85], ['peno', penoGain, 0.95],
+      ['ozon', ozonGain, 0.9], ['arena', arenaGain, 0.9]
+    ]) {
+      bus.gain.cancelScheduledValues(now);
+      bus.gain.setValueAtTime(ambientActive && locationId === id ? volume : 0, now);
+    }
+    ambientGain.gain.setTargetAtTime(ambientActive ? 1 : 0, now, 0.08);
   }
 
   function unlock() {
@@ -461,7 +462,7 @@ window.fightAudio = (() => {
       master.gain.value = 0;
       master.connect(comp);
       ambientGain = ctx.createGain();
-      ambientGain.gain.value = 1;
+      ambientGain.gain.value = 0;
       ambientGain.connect(master);
       fxGain = ctx.createGain();
       fxGain.gain.value = 0.88;
@@ -471,6 +472,8 @@ window.fightAudio = (() => {
       buildPenoBus();
       buildOzonBus();
       buildArenaBus();
+      scheduleParkCrowd();
+      scheduleOzonTraffic();
       scheduleWaveLap();
       scheduleBird();
     }
@@ -581,24 +584,24 @@ window.fightAudio = (() => {
       syncMix();
     },
     playCrowdOutcome(won, draw = false) {
-      if (!isActiveAudio()) return;
+      if (!isActiveAudio() || !ambientActive || locationId !== 'park') return;
       const now = ctx.currentTime;
       if (won) {
         // 5 joyful rising formant voices ("охи-ахи / ура!")
         for (let i = 0; i < 5; i++) {
           const base = 210 + i * 12 + Math.random() * 14;
-          spawnFormantVoice(now + i * 0.055, fxGain, 0.95, base, base * 1.48, 520, 920, 980, 1520, 0.095, i % 2 ? 'triangle' : 'sawtooth');
+          spawnFormantVoice(now + i * 0.055, parkGain, 0.95, base, base * 1.48, 520, 920, 980, 1520, 0.095, i % 2 ? 'triangle' : 'sawtooth');
         }
         // 9 staggered warm claps
         for (let i = 0; i < 9; i++) {
-          triggerClap(now + i * 0.11 + Math.random() * 0.05, fxGain, 0.055 * (1 - i * 0.04));
+          triggerClap(now + i * 0.11 + Math.random() * 0.05, parkGain, 0.055 * (1 - i * 0.04));
         }
       } else {
         // 5 disappointed falling formant sighs ("оооу / эхх")
         const dur = draw ? 0.9 : 1.25;
         for (let i = 0; i < 5; i++) {
           const base = 245 + i * 8 + Math.random() * 12;
-          spawnFormantVoice(now + i * 0.05, fxGain, dur, base, 140 + Math.random() * 28, 720, 350, 1200, 620, 0.088, i % 2 ? 'triangle' : 'sawtooth');
+          spawnFormantVoice(now + i * 0.05, parkGain, dur, base, 140 + Math.random() * 28, 720, 350, 1200, 620, 0.088, i % 2 ? 'triangle' : 'sawtooth');
         }
         // crowd exhale from pinkBuf, filter 580
         const src = ctx.createBufferSource();
@@ -609,7 +612,7 @@ window.fightAudio = (() => {
         g.gain.setValueAtTime(0.0005, now);
         g.gain.linearRampToValueAtTime(0.095, now + 0.32);
         g.gain.exponentialRampToValueAtTime(0.0005, now + 1.55);
-        src.connect(f).connect(g).connect(fxGain);
+        src.connect(f).connect(g).connect(parkGain);
         src.start(now, Math.random() * 2, 1.58);
       }
     },

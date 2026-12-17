@@ -37,7 +37,17 @@ const resetStandingsBtn = document.querySelector('#reset-standings');
 const introScreen = document.getElementById('intro-screen');
 const introStart = document.getElementById('intro-start');
 const modeScreen = document.getElementById('mode-screen');
-const modeChoices = document.querySelectorAll('.mode-choice');
+const modeChoices = document.querySelectorAll('.mode-card');
+const modeCards = [...modeChoices];
+let modeSel = 1;
+function selectModeIdx(i) {
+  modeSel = (i + modeCards.length) % modeCards.length;
+  modeCards.forEach((c, j) => {
+    c.classList.toggle('selected', j === modeSel);
+    c.setAttribute('aria-pressed', String(j === modeSel));
+  });
+  (modeCards[modeSel] || modeChoices[0]).focus();
+}
 const telegram = window.Telegram?.WebApp;
 const STORAGE_KEY = 'kashchenko_standings_v1';
 const defaultGround = 603;
@@ -59,12 +69,12 @@ const damage = {200:57, 220:117, 230:91, 250:53, 260:100, 270:90, [AIR_KICK]:80}
 const ROSTER = {
   flint: {
     name:'Патлач', genitive:'Патлача', maxHp:1000, speed:6, blockSpeed:3.7, jump:-14.8,
-    thumb:'assets/characters/flint/flint-9000-2.png', rebound:false, cpu:'rushdown', cpuActions:[220,220,200,250,260],
+    thumb:'assets/characters/flint/flint-9000-2.png', rebound:false, cpu:'rushdown', cpuActions:[200,220,250,260],
     body:{ halfW:78, standH:405, crouchH:255, push:72 },
   },
   brick: {
     name:'Озон', genitive:'Озона', maxHp:1000, speed:5.8, blockSpeed:3.5, jump:-14.2,
-    thumb:'assets/characters/brick/brick-9000-2.png', rebound:true, cpu:'turtle', cpuActions:[220,220,200,250,260],
+    thumb:'assets/characters/brick/brick-9000-2.png', rebound:true, cpu:'turtle', cpuActions:[200,220,250],
     body:{ halfW:88, standH:412, crouchH:260, push:80 },
   },
   urban: {
@@ -75,36 +85,52 @@ const ROSTER = {
   },
   maslo: {
     name:'Маслач', genitive:'Маслача', maxHp:1000, speed:6, blockSpeed:3.7, jump:-13.8,
-    thumb:'assets/characters/maslo/maslo-9000-2.png', rebound:false, cpu:'rushdown', cpuActions:[220,220,200,250,260],
+    thumb:'assets/characters/maslo/maslo-9000-2.png', rebound:false, cpu:'brawler', cpuActions:[200,220,250,260],
     body:{ halfW:70, standH:440, crouchH:280, push:66 },
   },
 };
 const CPU_PROFILES = {
-  rushdown: { chainW:30, zone:{ close:{step:14,jab:16,mid:15,low:10,super:8,jump:7,back:0,block:18},
-                                  mid:{step:16,jab:11,mid:13,low:8,super:12,jump:11,back:2,block:14},
-                                  far:{step:22,jab:5,mid:9,low:4,super:14,jump:8,back:0,block:9} }, drift:'in' },
-  turtle:   { chainW:10, zone:{ close:{step:4,jab:8,mid:10,low:6,super:2,jump:3,back:16,block:30},
-                                  mid:{step:10,jab:12,mid:12,low:8,super:4,jump:5,back:8,block:24},
-                                  far:{step:18,jab:6,mid:9,low:5,super:4,jump:4,back:6,block:14} }, drift:'out' },
-  trickster:{ chainW:34, zone:{ close:{step:10,jab:12,mid:10,low:12,super:6,jump:16,back:6,block:16},
-                                  mid:{step:12,jab:9,mid:11,low:12,super:9,jump:16,back:8,block:12},
-                                  far:{step:16,jab:5,mid:8,low:9,super:10,jump:12,back:10,block:10} }, drift:'mix' },
-  zoner:    { chainW:14, zone:{ close:{step:3,jab:6,mid:8,low:5,super:2,jump:4,back:22,block:22},
-                                  mid:{step:8,jab:10,mid:10,low:7,super:5,jump:9,back:14,block:16},
-                                  far:{step:20,jab:9,mid:11,low:6,super:6,jump:6,back:4,block:12} }, drift:'out' },
-};
-const CPU_CHAINS = {
-  rushdown:[[200,220],[220,250,'m:230|200'],[250,220,220]],
-  turtle:[[121,'m:220|200'],[150,200],[200,200]],
-  trickster:[['m:250|260',220,'m:50|11'],[200,'m:220|250'],[50,250,'m:220|200']],
-  zoner:[[200,220],[220,'m:200|250']],
+  rushdown:  { pace:1,    spacing:145, guard:0,    follow:.66, cadence:0,  retreat:false, jumpIn:true,  weights:{200:4,220:5,230:5,250:3,260:2} },
+  brawler:   { pace:1,    spacing:120, guard:-.07, follow:.80, cadence:-2, retreat:false, jumpIn:true,  weights:{200:3,220:5,230:7,250:5,260:3} },
+  turtle:    { pace:.72,  spacing:210, guard:.12,  follow:.30, cadence:0,  retreat:true,  jumpIn:false, weights:{200:6,220:3,230:3,250:2,260:2} },
+  trickster: { pace:.88,  spacing:190, guard:.04,  follow:.50, cadence:0,  retreat:true,  jumpIn:true,  weights:{200:3,220:3,230:4,250:5,260:4} },
 };
 function cpuTier(){ return (mode==='tournament' && tournament.active) ? Math.min(2, tournament.stage-1) : 1; }
 function cpuCfg(){ return TOURNAMENT.ai[cpuTier()] || TOURNAMENT.ai[1]; }
-function cpuReactFrames(){ const c=cpuCfg().react; return c[0]+Math.floor(Math.random()*(c[1]-c[0]+1)); }
-function cpuWeighted(cands, bias){ const pool=[]; for (const k of Object.keys(cands)){ const w=(cands[k]||0)+(bias[k]||0); if (w>0) pool.push([k,w]); } if (!pool.length) return null; let t=0; for (const p of pool) t+=p[1]; let r=Math.random()*t; for (const p of pool){ r-=p[1]; if (r<0) return p[0]; } return pool[0][0]; }
-function cpuClassify(code){ return code===50 ? 'jump' : (code===250||code===260) ? 'kick' : (code===200) ? 'jab' : 'other'; }
-function cpuSpamBoost(f, cfg, bias){ if (!f._rep) return; const t = f._lastCode ? cpuClassify(f._lastCode) : null; if (t === 'kick') { f.wantLowBlock = 16; bias.crouch = (bias.crouch || 0) + 40; } if (t === 'jump'){ bias.mid = (bias.mid || 0) + 30; bias.super = (bias.super || 0) + 10; } if (t === 'jab') bias.block = (bias.block || 0) + 14; }
+
+const LUNGE_FRAMES = 14;
+const LUNGE_STEP = 8;
+
+// Read startup, active frames and reach from the same data used by hitBox().
+function cpuMoveData(name, code) {
+  let duration = 0, startup = Infinity, end = 0, reach = 0, depth = -Infinity, height = 0;
+  const scaleY = artScale * (ROSTER[name].heightScale ?? 1);
+  for (const frame of animations[name][code]) {
+    const start = duration;
+    duration += Math.max(1, frame.time);
+    if (!frame.box) continue;
+    startup = Math.min(startup, start);
+    end = duration;
+    reach = Math.max(reach, (frame.x + frame.box[2]) * artScale);
+    depth = Math.max(depth, (frame.y + frame.box[3]) * scaleY);
+    height = Math.max(height, -(frame.y + frame.box[1]) * scaleY);
+  }
+  return {code, startup, end, duration, reach, depth, height};
+}
+
+const CPU_MOVES = {};
+const CPU_MIN_REACH = {};
+for (const name of Object.keys(ROSTER)) {
+  CPU_MOVES[name] = {};
+  for (const code of [200,220,230,250,260]) {
+    if (animations[name][code]) CPU_MOVES[name][code] = cpuMoveData(name, code);
+  }
+  const reaches = ROSTER[name].cpuActions
+    .filter(code => code !== 230 && CPU_MOVES[name][code])
+    .map(code => CPU_MOVES[name][code].reach);
+  CPU_MIN_REACH[name] = Math.min(...reaches);
+}
+
 const LOCATIONS = {
   park: {
     name:'Кащенко',
@@ -169,9 +195,9 @@ const TOURNAMENT = {
   stages: 3,
   locationOrder: ['park', 'peno', 'ozon', 'arena'],
   ai: [
-    { react:[18,25], err:0.45, chain:2, spam:5, cadence:16, blockPct:30 },
-    { react:[12,16], err:0.25, chain:3, spam:4, cadence:12, blockPct:40 },
-    { react:[7,10], err:0.08, chain:4, spam:2, cadence:9, blockPct:48 },
+    { react:[11,16], guard:.36, predict:.64, repeats:3, cadence:17, counter:.60, follow:.65 },
+    { react:[8,12],  guard:.52, predict:.80, repeats:2, cadence:12, counter:.78, follow:.85 },
+    { react:[5,9],   guard:.64, predict:.88, repeats:2, cadence:8,  counter:.90, follow:1 },
   ],
   continueSeconds: 10,
   intermissionSeconds: 3,
@@ -254,6 +280,7 @@ let standings = loadStandings();
 let resetTimer = 0;
 let stageTimer = 0;
 let stageCueTimer = 0;
+let towerTimers = [];
 let countdownStep = -1;
 let countdownBase = 0;
 let stageAdvance = null;
@@ -324,6 +351,11 @@ function syncAccessibilityLocks() {
   const modeOpen = !introOpen && !modeScreen.hidden;
   const pageBlocked = introOpen || modeOpen;
   if (modeScreen) modeScreen.inert = introOpen;
+  if (modeChoices.length) modeChoices.forEach((c, i) => {
+    const on = i === modeSel;
+    c.setAttribute('aria-pressed', String(on));
+    c.classList.toggle('selected', on);
+  });
   for (const el of [headerEl, arenaEl, controlsEl, controlsHelpEl, standingsEl]) {
     if (el) el.inert = pageBlocked;
   }
@@ -336,6 +368,7 @@ function syncAccessibilityLocks() {
 function syncModeUi() {
   const isTour = mode === 'tournament';
   const isLoc = overlayStep === 'location';
+  overlay.classList.toggle('tournament-picker', isTour && !tournament.active && overlayStep === 'fighter');
   if (!start.disabled) {
     picker.hidden = isLoc || (isTour && (tournament.active || overlayStep === 'victory' || overlayStep === 'intermission' || overlayStep === 'continue'));
     locPicker.hidden = isTour || !isLoc;
@@ -392,8 +425,7 @@ function syncMatchupText(preserveMessage = false) {
   headerEl?.classList.toggle('on-map', onMap);
   arenaEl.classList.toggle('has-modal', !overlay.hidden || !stageScreen.hidden);
   const inArena = onMap && introScreen.hidden && modeScreen.hidden && overlay.hidden;
-  const onArenaAmbient = towerView.hidden && (!stageScreen.hidden || running || Boolean(ko));
-  audio.setAmbient(onArenaAmbient);
+  audio.setAmbient(inArena && towerView.hidden && vsView.hidden);
   if (exitFightBtn) exitFightBtn.hidden = !inArena;
   arenaEl.setAttribute('aria-label', onMap ? loc.name : 'Арена');
   if (headerTitle) {
@@ -513,13 +545,14 @@ function fighter(name, x, facing) {
   return {name, x, facing, hp:spec.maxHp, maxHp:spec.maxHp, y:0, vy:0, action:0, time:0,
     attack:0, connected:false, stun:0, knock:0, block:false, crouch:false, dash:null, rebound:0, series:0, lastHit:-200,
     airKickAt:null, landingLag:0,
-    energy:0, mem:[], react:0, breathe:0, chain:[], chainIdx:0, _cd:Math.floor(Math.random()*7), _pa:0, _rep:0, _lastCode:0, wantLowBlock:0, cpu:false,
+    energy:0, cpu:false,
     prevX:x, walkPhase:0, walkBlend:0, walkDir:1};
 }
 
 function reset() {
   fighters = [fighter(selected[0],410,1), fighter(selected[1],870,-1)];
   fighters[1].cpu = true;
+  fighters[1].ai = {last:0, repeats:0, seenAt:-100, nextAct:0, follow:false, blocked:false, hit:false, counter:false};
   ticks = 0;
   chase = -1;
   cooldown = 0;
@@ -534,7 +567,7 @@ function reset() {
 
 function move(f, action) {
   if (f.action === action) return;
-  if (f.name === 'flint') f.previousAction = f.action;
+  f.previousAction = f.action;
   f.action = action;
   f.time = 0;
 }
@@ -586,6 +619,7 @@ function attack(f, action) {
   f.dash = null;
   f.attack = resolved;
   f.connected = false;
+  if (f.cpu && f.ai) f.ai.hit = false;
   f.block = false;
   f.crouch = false;
   move(f, resolved);
@@ -603,132 +637,131 @@ function inputPlayer(f) {
     f.crouch ? 11 : horizontal ? (f.block ? 21 : 20) : 0;
 }
 
-function inputCpu(f, enemy) {
-  if (mode === 'training') { f.block = false; f.crouch = false; return 0; }
-  const spec = ROSTER[f.name];
-  const prof = CPU_PROFILES[spec.cpu] || CPU_PROFILES.rushdown;
+// Observe even during stun and recovery. Predict from previous attacks only,
+// so changing moves can catch the bot guarding against the wrong attack.
+function observeCpu(f, enemy) {
+  if (!enemy.attack || enemy.time !== 1) return;
+  const ai = f.ai;
   const cfg = cpuCfg();
-  const bias = {};
-  const d = Math.abs(f.x - enemy.x);
-  const zone = d < 155 ? 'close' : d < 250 ? 'mid' : 'far';
-
-  // --- 3. reaction buffer: bot "notices" enemy attack start only after N frames
-  if (enemy.attack > 0 && !f._rn) { f._rn = 1; f.react = cpuReactFrames(); }
-  if (!enemy.attack) { f._rn = 0; f.react = 0; }
-  if (f.react > 0) f.react--;
-  const reacting = enemy.attack > 0 && f.react > 0;
-
-  // --- 5. spam memory: count each new attack start (consecutive same move repeats)
-  if (enemy.attack > 0) {
-    if (!f._pa) { // first frame of this attack burst
-      f._rep = (f._lastCode === enemy.attack) ? (f._rep || 0) + 1 : 1;
-      f._lastCode = enemy.attack;
-    }
-  }
-  if (!enemy.attack) f._pa = 0; else f._pa = 1;
-
-  // --- 7. breathing: short neutral pauses
-  if (f.breathe > 0) { f.breathe--; cpuFootwork(f, prof, d); return 0; }
-
-  // --- 6. HP / energy tactics & spam adaptation (needed before guard decision)
-  const botLow = f.hp < f.maxHp * 0.35;
-  const youLow = enemy.hp < enemy.maxHp * 0.3;
-  if (botLow) { if (prof === CPU_PROFILES.turtle) { bias.block = 20; bias.back = 18; } else if (prof === CPU_PROFILES.zoner) { bias.back = 18; bias.jump = 8; } else { bias.step = 16; bias.super = 10; } }
-  if (youLow) { bias.jab = 12; bias.mid = 14; bias.step = 10; }
-  if (f.energy >= 60) bias.super = (bias.super || 0) + 22;
-  if (f._rep >= cfg.spam) { cpuSpamBoost(f, cfg, bias); }
-  const pick = prof.zone[zone];
-
-  // --- 2+3. delayed, error-prone block decision
-  f.block = false; f.crouch = false;
-  const turtleUp = prof === CPU_PROFILES.turtle;
-  if (enemy.attack > 0 && d < 245 && !reacting && !f.attack) {
-    const want = Math.random() * 100 < (prof.zone[zone].block || 18) * (f.hp < f.maxHp * 0.35 ? (turtleUp ? 1.9 : prof === CPU_PROFILES.zoner ? 1.2 : 1) : 1);
-    if (want && Math.random() >= cfg.err) {
-      f.block = true;
-      const low = enemy.attack === 250 || enemy.attack === 260 || f.wantLowBlock > 0;
-      const crouchBoost = f.wantLowBlock > 0 || (bias.crouch || 0) > 0;
-      f.crouch = crouchBoost ? (Math.random() < 0.9) : (low ? (Math.random() < 0.74) : (Math.random() < 0.26));
-      // error: misread high/low switch
-      if (low && Math.random() < cfg.err) f.crouch = false;
-      f.block = f.crouch ? true : f.block;
-      if (f.crouch) return 121;
-      return 150;
-    }
-  }
-  if (f.wantLowBlock > 0) f.wantLowBlock--;
-
-
-
-  // --- 4. micro-chains: advance or start
-  const cadence = cfg.cadence + f._cd;
-  const every = d < 150 ? Math.max(4, Math.floor(cadence / 2)) : cadence;   // pressure when close
-  if (!f.attack && ticks % every === 0) {
-    let act = null;
-    if (f.chain.length && f.chainIdx < f.chain.length) {
-      act = cpuChainStep(f, cfg);
-    } else {
-      f.chain = [];
-      if (Math.random() < (prof.chainW / 100)) {
-        const pool = CPU_CHAINS[spec.cpu] || CPU_CHAINS.rushdown;
-        f.chain = pool[Math.floor(Math.random() * pool.length)].slice();
-        f.chainIdx = 0;
-        act = cpuChainStep(f, cfg);
-        f.breathe = 0;
-      }
-      if (!act && Math.random() < 0.2) { f.breathe = 16 + Math.floor(Math.random()*33); cpuFootwork(f, prof, d); return 0; }
-    }
-    if (act) { commitCpuAct(f, act, spec); return 200; }
-
-    // --- 2. weighted single action by zone
-    const key = cpuWeighted(pick, bias);
-    if (key) {
-      const code = key === 'super' ? 230 : (key === 'jab') ? 200 : (key === 'mid') ? 220 : (key === 'low') ? (spec.cpuActions.includes(250) ? 250 : 260) : key === 'jump' ? 50 : null;
-      if (key === 'step') { f.x += (spec.speed * .6) * f.facing; return 20; }
-      if (key === 'back') { f.x -= (spec.speed * .45) * f.facing; return 20; }
-      if (key === 'jump') { if (!f.y && !f.vy) { f.vy = spec.jump; f.crouch = false; } return 50; }
-      if (key === 'crouch') { f.crouch = true; return 11; }
-      if (key === 'block') { f.block = true; return Math.random() < 0.3 ? 121 : 150; }
-      if (key === 'super' && f.energy < 60) return 20;
-      commitCpuAct(f, code !== null ? code : spec.cpuActions[Math.floor(Math.random()*spec.cpuActions.length)], spec);
-      return 200;
-    }
-  }
-
-  // --- 2. keep distance per archetype (footwork when not attacking)
-  cpuFootwork(f, prof, d);
-  return 20;
+  const profile = CPU_PROFILES[ROSTER[f.name].cpu];
+  if (ticks - ai.seenAt > 75) ai.repeats = 0;
+  const predict = ai.repeats >= cfg.repeats;
+  ai.expected = predict ? ai.last : enemy.attack;
+  const [min, max] = cfg.react;
+  ai.reactAt = ticks + (predict ? 2 : min + Math.floor(Math.random() * (max - min + 1)));
+  ai.guard = Math.random() < (predict ? cfg.predict : Math.max(0, cfg.guard + profile.guard));
+  ai.counter = Math.random() < cfg.counter;
+  ai.blocked = false;
+  ai.repeats = ai.last === enemy.attack ? ai.repeats + 1 : 1;
+  ai.last = enemy.attack;
+  ai.seenAt = ticks;
 }
 
-function cpuFootwork(f, prof, d) {
+function cpuGuard(f, low) {
+  f.block = true;
+  f.crouch = low;
+  return low ? 131 : 121;
+}
+
+function cpuPickAttack(f, enemy, distance, profile, counter, expected) {
   const spec = ROSTER[f.name];
-  const s = spec.speed;
-  if (prof.drift === 'in') {
-    if (d > 135) { f.x += (s * .75) * f.facing; }           // close hard until near
-    else if (d < 102) { f.x -= (s * .3) * f.facing; }        // don't hug
-  } else if (prof.drift === 'out') {
-    if (d < 155) { f.x -= (s * .55) * f.facing; }            // keep distance
-    else if (d > 290) { f.x += (s * .3) * f.facing; }        // don't escape the screen
-  } else if (prof.drift === 'mix') {
-    if (d > 190 && Math.random() < .6) { f.x += (s * .5) * f.facing; }
-    else if (d < 120 && Math.random() < .5) { f.x -= (s * .4) * f.facing; }
+  const body = bodyMetrics(enemy);
+  const top = enemy.y - (enemy.crouch ? body.crouchH : body.standH);
+  const foeMove = enemy.connected ? CPU_MOVES[enemy.name][enemy.attack] : expected;
+  const recovery = counter && foeMove ? Math.max(0, foeMove.duration - enemy.time) : 0;
+  const candidates = [];
+  let total = 0;
+  for (const move of Object.values(CPU_MOVES[f.name])) {
+    const {code, reach, depth, startup} = move;
+    if (code === 230 ? f.energy < 60 : !spec.cpuActions.includes(code)) continue;
+    // CPU launches attacks inside advance(), so time=0 skips the lunge step (13 steps max).
+    const travel = code === 230 ? LUNGE_STEP * Math.min(LUNGE_FRAMES - 1, move.end - 2) : 0;
+    const gap = distance - reach - body.halfW;
+    if (gap > travel || depth < top || move.height < -enemy.y) continue;
+    let weight = profile.weights[code];
+    if (enemy.block && !enemy.crouch && code === 250) weight *= 6;
+    if (code === f.ai.previous) weight *= .55;
+    const hitDamage = spec.damage?.[code] ?? damage[code];
+    const dealt = enemy.block && (code !== 250 || enemy.crouch) ? 4 : hitDamage;
+    if (dealt >= enemy.hp) weight *= 3;
+    if (counter) {
+      // Prefer hits inside the recovery window, then faster interrupts.
+      const impact = code === 230 ? Math.max(startup, Math.ceil(gap / LUNGE_STEP) + 1) : startup;
+      weight *= impact <= recovery ? 10 : (5 / impact) ** 3;
+    }
+    total += weight;
+    candidates.push({code, total});
   }
+  const roll = Math.random() * total;
+  return candidates.find(item => roll < item.total)?.code;
 }
 
-function cpuChainStep(f, cfg) {
-  const raw = f.chain[f.chainIdx++];
-  if (raw === 'mix' || (typeof raw === 'string' && raw.startsWith('m:'))) {
-    const opts = (raw === 'mix') ? [250,220] : raw.slice(2).split('|').map(Number);
-    return opts[Math.random() < 0.5 + cfg.err * 0.5 ? 0 : 1];
+function inputCpu(f, enemy) {
+  f.block = false;
+  f.crouch = false;
+  if (mode === 'training') return 0;
+  const spec = ROSTER[f.name];
+  const profile = CPU_PROFILES[spec.cpu];
+  const cfg = cpuCfg();
+  const ai = f.ai;
+  const cadence = Math.max(2, cfg.cadence + profile.cadence);
+  const distance = Math.abs(f.x - enemy.x);
+  if (f.y) {
+    if (distance > profile.spacing) f.x += f.facing * spec.speed;
+    return 50;
   }
-  if (typeof raw === 'string') return Number(raw);
-  return raw;
-}
+  const expected = CPU_MOVES[enemy.name][ai.expected];
+  const aware = Boolean(enemy.attack && expected && ticks >= ai.reactAt);
+  const passed = aware && (enemy.connected ? ai.blocked : enemy.time >= expected.end);
+  const counter = passed && ai.counter;
+  if (aware && !enemy.connected && enemy.time < expected.end && ai.guard) {
+    const travel = ai.expected === 230 ? Math.max(0, LUNGE_FRAMES - enemy.time) * LUNGE_STEP : 0;
+    const body = bodyMetrics(f);
+    if (distance <= expected.reach + body.halfW + travel + spec.speed) {
+      // Duck under high punches without blocking; only 250 requires a low guard.
+      if (ai.expected !== 250 && expected.depth < -body.crouchH) {
+        f.crouch = true;
+        return 11;
+      }
+      return cpuGuard(f, ai.expected === 250);
+    }
+  }
 
-function commitCpuAct(f, act, spec) {
-  if (act === 230 && f.energy < 60) { attack(f, 220); return; }
-  if (f.crouch && act === 250) f.wantLowBlock = 0;
-  attack(f, act);
+  if (ticks >= ai.nextAct) ai.follow = false;
+  const follow = ai.follow && f.connected && ai.hit;
+  // Occasionally step inside the shortest move's range to open up all attacks.
+  const closeRange = CPU_MIN_REACH[f.name] + bodyMetrics(enemy).halfW;
+  const closing = ai.closeIn && distance > closeRange && f.energy < 60;
+  if (counter || follow || (!closing && ticks >= ai.nextAct)) {
+    const code = cpuPickAttack(f, enemy, distance, profile, counter, expected);
+    if (code) {
+      attack(f, code);
+      ai.previous = code;
+      ai.closeIn = Math.random() < profile.follow;
+      ai.follow = !follow && Math.random() < profile.follow * cfg.follow;
+      ai.nextAct = ticks + CPU_MOVES[f.name][code].duration + cadence;
+      return code;
+    }
+  }
+
+  // Jump in from outside low-kick range, never as an instant escape on contact.
+  if (counter && ai.expected === 250 && ai.repeats >= cfg.repeats &&
+      distance > expected.reach + bodyMetrics(f).halfW && distance < 340 && profile.jumpIn) {
+    f.vy = spec.jump;
+    return 50;
+  }
+
+  // Close the gap during a whiff, a follow-up chase, or when ready to act.
+  if (counter || follow || distance > profile.spacing || ticks >= ai.nextAct) {
+    f.x += f.facing * spec.speed * (counter || follow ? 1 : profile.pace);
+    return 20;
+  }
+  if (distance < profile.spacing - 25 && profile.retreat && !(aware && !passed && !ai.guard)) {
+    f.x -= f.facing * spec.blockSpeed;
+    f.block = true;
+    return 21;
+  }
+  return 0;
 }
 
 function advance(f, enemy, cpu) {
@@ -759,8 +792,20 @@ function advance(f, enemy, cpu) {
     f.block = f.crouch = false;
     move(f,44);
   } else if (f.attack) {
+    if (cpu && mode !== 'training' && cpuTier() > 0 && f.connected && f.ai.hit && f.ai.follow &&
+        (f.attack === 200 || f.attack === 250) && f.energy >= 60) {
+      const lunge = CPU_MOVES[f.name][230];
+      const maxRange = lunge.reach + bodyMetrics(enemy).halfW + LUNGE_STEP * Math.min(LUNGE_FRAMES, lunge.end - 1);
+      if (Math.abs(f.x - enemy.x) + 55 <= maxRange && lunge.height >= -enemy.y) {
+        const profile = CPU_PROFILES[ROSTER[f.name].cpu];
+        f.ai.follow = false;
+        attack(f, 230);
+        f.ai.previous = 230;
+        f.ai.nextAct = ticks + lunge.duration + Math.max(2, cpuCfg().cadence + profile.cadence);
+      }
+    }
     const duration = framesFor(f.name,f.attack).reduce((sum,frame)=>sum+Math.max(1,frame.time),0);
-    if (f.attack === 230 && f.time < 14) f.x += f.facing * 8;
+    if (f.attack === 230 && f.time < LUNGE_FRAMES) f.x += f.facing * LUNGE_STEP;
     if (f.attack === AIR_KICK) {
       const direction = Number(held('ArrowRight')) - Number(held('ArrowLeft'));
       const spec = ROSTER[f.name];
@@ -872,6 +917,8 @@ function strike(f, victim, box, action) {
     move(victim, blocked ? 150 : 5000);
   }
   f.connected = true;
+  if (f.cpu && f.ai) f.ai.hit = !blocked;
+  if (victim.cpu && victim.ai) victim.ai.blocked = blocked;
 
   const [minX, maxX] = currentBounds();
   if (victim.x <= minX + 4 || victim.x >= maxX - 4) {
@@ -920,7 +967,7 @@ function beginTournament() {
   syncMatchupText();
 }
 
-function advanceTournamentStage() {
+function advanceTournamentStage(afterVictory = false) {
   if (!tournament.active) return;
   tournament.intermissionTimer = 0;
   tournament.stage++;
@@ -933,7 +980,7 @@ function advanceTournamentStage() {
   reset();
   overlay.hidden = true;
   overlayStep = 'fighter';
-  showTowerScreen();
+  showTowerScreen(afterVictory);
 }
 
 function showTournamentIntermission() {
@@ -981,7 +1028,7 @@ function restartCurrentStage() {
   reset();
   overlay.hidden = true;
   overlayStep = 'fighter';
-  showVsSplash();
+  showCountdown();
 }
 
 function endTournamentSession() {
@@ -989,9 +1036,9 @@ function endTournamentSession() {
   overlay.hidden = true;
   overlayStep = 'fighter';
   modeScreen.hidden = false;
-  modeChoices[0].focus();
   syncModeUi();
   syncMatchupText();
+  selectModeIdx(modeSel);
 }
 
 function exitArenaToMenu() {
@@ -1014,9 +1061,7 @@ function finishMatch(a, b, draw, leftWon) {
   if (draw) {
     audio.playCue(360, 300, 0.22);
   }
-  if (mode !== 'training') {
-    audio.playCrowdOutcome(!draw && leftWon, draw);
-  }
+
 
   if (mode === 'tournament') {
     if (draw) {
@@ -1029,7 +1074,7 @@ function finishMatch(a, b, draw, leftWon) {
       const tournamentWinnerId = nextStage > tournament.opponents.length ? a.name : null;
       recordMatchResult(a.name, b.name, a.hp, b.hp, tournamentWinnerId);
       if (nextStage <= tournament.opponents.length) {
-        showTournamentIntermission();
+        advanceTournamentStage(true);
       } else {
         showTournamentVictory(a.name);
       }
@@ -1134,6 +1179,7 @@ function update() {
   }
   const [a,b]=fighters;
   advance(a,b,false);
+  if (mode !== 'training') observeCpu(b,a);
   advance(b,a,true);
   const gap = Math.abs(a.x-b.x);
   const minGap = bodyMetrics(a).push + bodyMetrics(b).push;
@@ -1181,6 +1227,7 @@ function update() {
     clearInputs();
     const draw = a.hp===b.hp;
     const leftWon = a.hp>b.hp;
+    audio.playCrowdOutcome(!draw && leftWon, draw);
     if (draw) {
       for (const f of fighters) {
         f.attack=0;
@@ -1267,6 +1314,10 @@ function drawFighter(f) {
   if (f.name === 'flint' && f.crouch && (f.action === 150 || f.action === 121)) {
     frame = animations.flint[131].at(-1);
   }
+  if (f.name === 'urban' && !f.attack && !f.stun && !f.dash && !f.y) {
+    const grounded = f.action === 0 || f.action === 20 || f.action === 21;
+    if (grounded && f.previousAction === 50 && f.time <= 5) frame = animations.urban[44][0];
+  }
   const striking = frame.key === 'flint-punch' || frame.key === 'flint-kick';
   if (f.name === 'flint' && frame.sx != null) {
     const walking = frame.key === 'flint-step';
@@ -1305,6 +1356,116 @@ function drawFighter(f) {
     ctx.restore();
     return;
   }
+  if (frame.key === "urban-jump") {
+    const scale = artScale * frame.scale;
+    const lift = frame.sx ? f.y : Math.min(f.y, (frame.footY - (frame.sy ? 604 : 628)) * scale);
+    ctx.save();
+    ctx.translate(f.x, currentGround() + lift);
+    ctx.scale(scale * f.facing, scale);
+    ctx.drawImage(sprites[frame.key].image, frame.sx, frame.sy, frame.width, frame.height, -frame.centerX, -frame.footY, frame.width, frame.height);
+    ctx.restore();
+    return;
+  }
+  if (frame.key === 'urban-step') {
+    const scale = artScale * .78;
+    ctx.save();
+    ctx.translate(f.x, currentGround() + f.y);
+    ctx.scale(scale * f.facing, scale);
+    ctx.drawImage(sprites[frame.key].image, frame.sx, frame.sy, 627, 627, -290, -frame.footY, 627, 627);
+    ctx.restore();
+    return;
+  }
+  if (frame.key === 'urban-stance') {
+    const scale = artScale * .81;
+    ctx.save();
+    ctx.translate(f.x, currentGround() + f.y);
+    ctx.scale(f.facing * scale, scale);
+    ctx.translate(frame.eyeX - frame.footX - 185, frame.eyeY - frame.footY);
+    // Keep the entire jaw and hairline together as the shoulders move.
+    const sheet = sprites[frame.key].image;
+    const head = new Path2D('M-95 -100 H60 V10 L38 22 Q34 69 -8 67 Q-70 61 -78 19 L-78 3 L-78 -17 L-95 -30 Z');
+    const body = new Path2D();
+    body.rect(-627, -627, 1254, 1254);
+    body.addPath(head);
+    ctx.save();
+    ctx.clip(body, 'evenodd');
+    // Trim the old nape above the collar, which drops on the inhale.
+    const collarY = frame.sy && !frame.sx ? 26 : 2;
+    ctx.beginPath();
+    ctx.moveTo(-627, collarY);
+    ctx.lineTo(-80, collarY);
+    ctx.lineTo(-78, -18);
+    ctx.lineTo(627, -18);
+    ctx.lineTo(627, 627);
+    ctx.lineTo(-627, 627);
+    ctx.clip();
+    ctx.drawImage(sheet, frame.sx, frame.sy, 627, 627, -frame.eyeX, -frame.eyeY, 627, 627);
+    ctx.restore();
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(-72, 32, 104, 42);
+    ctx.clip();
+    ctx.strokeStyle = '#532e23';
+    ctx.lineWidth = 3;
+    ctx.stroke(head);
+    ctx.restore();
+    ctx.clip(head);
+    ctx.drawImage(sheet, 0, 0, 627, 627, -369, -98, 627, 627);
+    ctx.scale(1.53, 1.53);
+    ctx.beginPath();
+    ctx.moveTo(-26, -6);
+    ctx.lineTo(-16, -29);
+    ctx.lineTo(17, -25);
+    ctx.lineTo(24, -4);
+    ctx.lineTo(21, 21);
+    ctx.lineTo(13, 36);
+    ctx.lineTo(-7, 37);
+    ctx.lineTo(-25, 21);
+    ctx.closePath();
+    ctx.clip();
+    ctx.drawImage(sprites['urban-9000-2'].image, -56, -56);
+    if (!reducedMotion.matches) {
+      f.nextBlink ??= ticks + 140 + Math.floor(Math.random() * 200);
+      const age = ticks - f.nextBlink;
+      if (age >= 9) {
+        f.nextBlink = ticks + 160 + Math.floor(Math.random() * 240);
+      } else if (age >= 0) {
+        const closed = Math.min(1, (age + 1) / 3, (9 - age) / 3);
+        for (const [x, y, width] of [[-6, -2, 12], [16, -2, 7]]) {
+          ctx.fillStyle = '#d78e6a';
+          ctx.fillRect(x, y, width, closed * 5);
+          ctx.beginPath();
+          ctx.moveTo(x, y + closed * 4);
+          ctx.quadraticCurveTo(x + width / 2, y + closed * 6, x + width, y + closed * 4);
+          ctx.strokeStyle = '#4b251d';
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+        }
+      }
+    }
+    ctx.restore();
+    return;
+  }
+  if (f.name === 'urban' && f.action >= 120 && f.action <= 151 && frame.key.startsWith('urban-0-9')) {
+    // Join inside the shorts, keeping the moving hand in front of the fixed legs.
+    const upper = sprites[frame.key];
+    ctx.save();
+    ctx.translate(f.x, currentGround() + f.y);
+    ctx.scale(f.facing * artScale, artScale);
+    ctx.translate(-184, -484);
+    const turned = frame.key === 'urban-0-9';
+    ctx.save();
+    ctx.clip(new Path2D('M-20 255 H68 V290 H145 V267 H248 V255 H410 V500 H-20 Z'));
+    ctx.drawImage(sprites['urban-guard-base'].image, -8, 9, 390, 485);
+    ctx.restore();
+    // Overlap inside the fabric, following the folds around the wrist.
+    ctx.clip(new Path2D(turned
+      ? 'M-10 0 H400 V261 H268 L266 272 H235 L160 297 H66 L51 259 L56 240 L45 229 H-10 Z'
+      : 'M-10 0 H400 V261 H268 L266 274 H230 L140 295 V311 H72 V296 L48 265 H-10 Z'));
+    ctx.drawImage(upper.image, 184 - upper.x, 484 - upper.y);
+    ctx.restore();
+    return;
+  }
   const shake = hitstop > 0 && f.stun ? Math.sin(hitstop * 2.4) * 5 * bodyScale : 0;
   ctx.save();
   ctx.translate(f.x+shake,currentGround()+f.y);
@@ -1328,114 +1489,88 @@ function drawHud(f, right) {
   const portSize = 86;
   const px = right ? 1280 - 18 - portSize : 18;
   const py = 16;
-  const accent = right ? '#f2803f' : '#f3cb68';
   const bx = right ? 698 : 112;
   const bw = 470;
   const by = 20;
   const bh = 34;
+  const CREAM = '#E3DFCF', DARK = '#22241F', BORDER = '#676D5C', YELLOW = '#D6B34E', INK = '#22241F';
 
-  // Portrait frame keeps faces crisp against both dark trees and bright sky.
+  // Flat portrait panel: cream frame, dark fill, hard corners.
   ctx.save();
-  roundRectPath(px, py, portSize, portSize, 12);
-  ctx.lineWidth = 6;
-  ctx.strokeStyle = '#0b100dd9';
-  ctx.stroke();
-  ctx.fillStyle = '#182119';
-  ctx.fill();
+  ctx.beginPath(); ctx.rect(px, py, portSize, portSize);
+  ctx.lineWidth = 3; ctx.strokeStyle = CREAM; ctx.stroke();
+  ctx.fillStyle = DARK; ctx.fill();
 
   ctx.save();
-  roundRectPath(px + 3, py + 3, portSize - 6, portSize - 6, 9);
+  ctx.beginPath(); ctx.rect(px + 3, py + 3, portSize - 6, portSize - 6);
   ctx.clip();
-  ctx.fillStyle = '#131b17';
+  ctx.fillStyle = '#1c1e1a';
   ctx.fillRect(px + 3, py + 3, portSize - 6, portSize - 6);
   drawSprite(f.name + '-9000-2', right ? px + portSize - 3 : px + 3, py + 3, (portSize - 6) / 100, right ? -1 : 1);
   ctx.restore();
 
-  roundRectPath(px, py, portSize, portSize, 12);
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = accent;
-  ctx.stroke();
-
-  // HP bar track + remaining life bar.
-  roundRectPath(bx, by, bw, bh, 9);
-  ctx.lineWidth = 6;
-  ctx.strokeStyle = '#0b100dd9';
-  ctx.stroke();
-  ctx.fillStyle = '#131b17f2';
-  ctx.fill();
-  ctx.lineWidth = 2.5;
-  ctx.strokeStyle = '#8c9679';
-  ctx.stroke();
+  // Flat HP bar track with cream frame.
+  ctx.beginPath(); ctx.rect(bx, by, bw, bh);
+  ctx.lineWidth = 6; ctx.strokeStyle = '#0b100dd9'; ctx.stroke();
+  ctx.fillStyle = DARK; ctx.fill();
+  ctx.lineWidth = 2.5; ctx.strokeStyle = BORDER; ctx.stroke();
 
   const innerX = bx + 4;
   const innerY = by + 4;
   const innerW = bw - 8;
   const innerH = bh - 8;
-  roundRectPath(innerX, innerY, innerW, innerH, 6);
-  ctx.fillStyle = '#1e271f';
-  ctx.fill();
+  ctx.beginPath(); ctx.rect(innerX, innerY, innerW, innerH);
+  ctx.fillStyle = '#1e271f'; ctx.fill();
 
   const ratio = Math.max(0, Math.min(1, f.hp / f.maxHp));
   const lifeW = Math.round(innerW * ratio);
   if (lifeW > 0) {
     const fillX = right ? innerX : innerX + innerW - lifeW;
     ctx.save();
-    roundRectPath(innerX, innerY, innerW, innerH, 6);
+    ctx.beginPath(); ctx.rect(innerX, innerY, innerW, innerH);
     ctx.clip();
-    ctx.fillStyle = ratio > .3 ? '#f3cb68' : '#f2803f';
+    ctx.fillStyle = YELLOW;
     ctx.fillRect(fillX, innerY, lifeW, innerH);
-    ctx.fillStyle = '#fff6dc4d';
-    ctx.fillRect(fillX, innerY, lifeW, 5);
     ctx.restore();
   }
 
-  // Nameplate directly under the HP bar for high legibility on any backdrop.
+  // Flat nameplate: cream frame, dark fill, cream uppercase name.
   const label = ROSTER[f.name].name.toUpperCase();
-  ctx.font = '800 22px system-ui, sans-serif';
+  ctx.font = '800 22px "Montserrat", system-ui, sans-serif';
   const nw = Math.max(128, Math.ceil(ctx.measureText(label).width) + 28);
   const nx = right ? 1168 - nw : 112;
   const ny = 62;
   const nh = 34;
-  roundRectPath(nx, ny, nw, nh, 8);
-  ctx.lineWidth = 5;
-  ctx.strokeStyle = '#0b100dd9';
-  ctx.stroke();
-  ctx.fillStyle = '#131b17f2';
-  ctx.fill();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = right ? '#f2803fc4' : '#f3cb68c4';
-  ctx.stroke();
+  ctx.beginPath(); ctx.rect(nx, ny, nw, nh);
+  ctx.lineWidth = 5; ctx.strokeStyle = '#0b100dd9'; ctx.stroke();
+  ctx.fillStyle = DARK; ctx.fill();
+  ctx.lineWidth = 2; ctx.strokeStyle = CREAM; ctx.stroke();
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#fff4d9';
+  ctx.fillStyle = CREAM;
   ctx.fillText(label, nx + nw / 2, ny + nh / 2 + 1);
   ctx.restore();
 }
 
 function drawClock() {
   const cw = 96;
-  const ch = 76;
+  const ch = 96;
   const cx = 640 - cw / 2;
   const cy = 16;
   const remaining = Math.max(0, 60 - Math.floor(ticks / 60));
-  const urgent = mode !== 'training' && remaining <= 10;
+  const CREAM = '#E3DFCF', DARK = '#22241F';
 
   ctx.save();
-  roundRectPath(cx, cy, cw, ch, 12);
-  ctx.lineWidth = 6;
-  ctx.strokeStyle = '#0b100dd9';
-  ctx.stroke();
-  ctx.fillStyle = '#131b17f2';
-  ctx.fill();
-  ctx.lineWidth = 2.5;
-  ctx.strokeStyle = urgent ? '#f2803f' : '#f3cb68';
-  ctx.stroke();
+  ctx.beginPath(); ctx.rect(cx, cy, cw, ch);
+  ctx.lineWidth = 6; ctx.strokeStyle = '#0b100dd9'; ctx.stroke();
+  ctx.fillStyle = DARK; ctx.fill();
+  ctx.lineWidth = 3; ctx.strokeStyle = CREAM; ctx.stroke();
 
-  ctx.font = mode === 'training' ? '900 44px system-ui, sans-serif' : '900 46px system-ui, sans-serif';
+  ctx.font = '400 40px "IBM Plex Mono", ui-monospace, monospace';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = urgent ? '#f2803f' : '#fff4d9';
+  ctx.fillStyle = CREAM;
   ctx.fillText(mode === 'training' ? '∞' : String(remaining), 640, cy + ch / 2 + 2);
   ctx.restore();
 }
@@ -1567,6 +1702,7 @@ function drawOzonRoom(seconds) {
 }
 
 function draw(now) {
+  if (!towerView.hidden) return;
   ctx.clearRect(0,0,1280,720);
   if (!running && !ko && stageScreen.hidden) return;
   const loc = LOCATIONS[selectedLocation];
@@ -1603,11 +1739,7 @@ function draw(now) {
     ctx.save();
     ctx.translate(f.x, g - 2);
     ctx.scale(1, .16);
-    const grad = ctx.createRadialGradient(0, 0, rx * .15, 0, 0, rx);
-    grad.addColorStop(0, `rgba(14, 9, 5, ${(.58 * air).toFixed(2)})`);
-    grad.addColorStop(.55, `rgba(14, 9, 5, ${(.32 * air).toFixed(2)})`);
-    grad.addColorStop(1, 'rgba(14, 9, 5, 0)');
-    ctx.fillStyle = grad;
+    ctx.fillStyle = `rgba(14, 9, 5, ${(.32 * air * (walkAir || 1)).toFixed(2)})`;
     ctx.beginPath();
     ctx.arc(0, 0, rx, 0, Math.PI * 2);
     ctx.fill();
@@ -1660,10 +1792,20 @@ addEventListener('keydown', event => {
     return;
   }
   if (!modeScreen.hidden) {
+    if (event.code === 'ArrowLeft' || event.code === 'ArrowUp') {
+      event.preventDefault();
+      selectModeIdx((modeSel - 1 + modeCards.length) % modeCards.length);
+      return;
+    }
+    if (event.code === 'ArrowRight' || event.code === 'ArrowDown') {
+      event.preventDefault();
+      selectModeIdx((modeSel + 1) % modeCards.length);
+      return;
+    }
     if (event.code === 'Enter' || event.code === 'Space') {
       event.preventDefault();
       const active = document.activeElement;
-      (active && modeScreen.contains(active) ? active : modeChoices[0]).click();
+      (active && modeScreen.contains(active) ? active : modeChoices[modeSel]).click();
     }
     return;
   }
@@ -1758,6 +1900,8 @@ function loop(now) {
 }
 
 function clearStageScreen() {
+  towerTimers.forEach(clearTimeout);
+  towerTimers = [];
   clearTimeout(stageTimer);
   clearTimeout(stageCueTimer);
   stageTimer = 0;
@@ -1769,6 +1913,7 @@ function clearStageScreen() {
   countdownEl.textContent = '';
   countdownEl.hidden = true;
   stageScreen.hidden = true;
+  stageScreen.classList.remove('showing-tower');
   towerView.hidden = true;
   vsView.hidden = true;
 }
@@ -1806,6 +1951,7 @@ function showCountdown() {
   clearTimeout(stageTimer);
   stageTimer = 0;
   stageAdvance = null;
+  stageScreen.classList.remove('showing-tower');
   towerView.hidden = true;
   vsView.hidden = true;
   countdownBase = 0;
@@ -1837,7 +1983,7 @@ function showVsSplash() {
   vsRight.querySelector('.vs-name').textContent = rightSpec.name.toUpperCase();
   vsSub.textContent = mode === 'tournament'
     ? `Этап ${tournament.stage} / ${tournament.opponents.length}`
-    : mode === 'training' ? 'Тренировка · манекен не отвечает' : 'Свободный бой';
+    : mode === 'training' ? 'Тренировка · груша не отвечает' : 'Свободный бой';
   vsView.hidden = false;
   stageScreen.hidden = false;
   syncMatchupText();
@@ -1846,45 +1992,20 @@ function showVsSplash() {
   stageTimer = setTimeout(showCountdown, 1300);
 }
 
-function showTowerScreen() {
+function showTowerScreen(afterVictory = false) {
   clearStageScreen();
   const hero = ROSTER[tournament.hero || selected[0]];
   const opps = tournament.opponents;
   const r = tournament.active ? tournament.stage - 1 : 0;
+  towerView.querySelector('.tower-title').textContent = `${hero.name} против всех`;
   towerStack.textContent = '';
-  towerStack.classList.toggle('is-tall', opps.length > 2);
+  towerStack.style.transform = 'translateY(0px)';
   opps.forEach((oppId, idx) => {
     const opp = ROSTER[oppId];
     const rung = document.createElement('div');
-    rung.className = 'tower-rung' + (idx < r ? ' is-done' : idx === r ? ' is-next' : '');
-    rung.style.setProperty('--rung-delay', `${(opps.length - 1 - idx) * 140 + 80}ms`);
+    rung.className = 'tower-rung' + (idx < r - Number(afterVictory) ? ' is-done' : idx === r - Number(afterVictory) ? ' is-next' : '');
+    rung.dataset.stageIndex = idx;
 
-    const slot = document.createElement('div');
-    slot.className = 'tower-slot';
-    if (idx === r) {
-      const p1Img = document.createElement('img');
-      p1Img.width = 38;
-      p1Img.height = 38;
-      p1Img.className = 'tower-p1';
-      p1Img.src = hero.thumb;
-      p1Img.alt = hero.name;
-      slot.append(p1Img);
-    } else if (idx > r) {
-      const up = document.createElement('span');
-      up.className = 'tower-up';
-      up.setAttribute('aria-hidden', 'true');
-      up.textContent = '▲';
-      slot.append(up);
-    } else {
-      const done = document.createElement('span');
-      done.className = 'tower-done-mark';
-      done.setAttribute('aria-hidden', 'true');
-      done.textContent = '✓';
-      slot.append(done);
-    }
-
-    const oppBox = document.createElement('div');
-    oppBox.className = 'tower-opp';
     const oppImg = document.createElement('img');
     oppImg.width = 40;
     oppImg.height = 40;
@@ -1892,23 +2013,91 @@ function showTowerScreen() {
     oppImg.alt = '';
     const oppName = document.createElement('strong');
     oppName.textContent = opp.name;
-    oppBox.append(oppImg, oppName);
 
     const state = document.createElement('span');
     state.className = 'tower-state';
     const stageName = idx === opps.length - 1 ? 'Финал' : `Бой ${idx + 1}`;
-    state.textContent = idx < r ? '✓ Повержен' : idx === r ? `▶ ${stageName}` : stageName;
+    state.textContent = afterVictory && idx === r - 1 ? 'ПОБЕДА' : idx < r ? '✓ Повержен' : idx === r && !afterVictory ? `▶ ${stageName}` : stageName;
 
-    rung.append(slot, oppBox, state);
-    towerStack.append(rung);
+    const details = document.createElement('div');
+    details.className = 'tower-details';
+    details.append(oppName, state);
+    const number = document.createElement('span');
+    number.className = 'tower-number';
+    number.textContent = String(idx + 1).padStart(2, '0');
+    rung.append(oppImg, details, number);
+    towerStack.prepend(rung);
   });
   towerView.hidden = false;
   stageScreen.hidden = false;
+  stageScreen.classList.add('showing-tower');
+  const activeRung = towerStack.querySelector(`[data-stage-index="${r}"]`);
+  const previousRung = afterVictory ? activeRung?.nextElementSibling : activeRung;
+  if (activeRung && previousRung) {
+    const marker = document.createElement('img');
+    marker.className = 'tower-hero';
+    marker.src = hero.thumb;
+    marker.alt = `Игрок: ${hero.name}`;
+    towerStack.append(marker);
+    // Center the previous fight before the camera follows the next rung.
+    const startY = previousRung.offsetTop + previousRung.offsetHeight / 2;
+    const endY = activeRung.offsetTop + activeRung.offsetHeight / 2;
+    const origin = Math.min(0, towerStack.parentElement.clientHeight / 2 - startY);
+    towerStack.style.transition = 'none';
+    towerStack.style.transform = `translateY(${origin}px)`;
+    void towerStack.offsetHeight;
+    towerStack.style.transition = '';
+    marker.style.top = `${startY}px`;
+    if (afterVictory) {
+      const step = startY - endY;
+      towerTimers.push(setTimeout(() => {
+        previousRung.classList.remove('is-next');
+        previousRung.classList.add('is-done');
+        marker.style.transform = `translateY(calc(-50% - ${step}px))`;
+      }, 350));
+      towerTimers.push(setTimeout(() => {
+        towerStack.style.transform = `translateY(${origin + step}px)`;
+      }, 540));
+      towerTimers.push(setTimeout(() => {
+        activeRung.classList.add('is-next');
+        activeRung.querySelector('.tower-state').textContent = r === opps.length - 1 ? '▶ Финал' : `▶ Бой ${r + 1}`;
+        stageAdvance = showCountdown;
+      }, 1650));
+    } else {
+      const topRung = activeRung.previousElementSibling;
+      const step = topRung ? activeRung.offsetTop - topRung.offsetTop : activeRung.offsetHeight;
+      const status = activeRung.querySelector('.tower-state');
+      activeRung.classList.remove('is-next');
+      status.textContent = `Бой ${r + 1}`;
+      towerStack.style.transition = 'none';
+      marker.style.transition = 'none';
+      towerStack.style.transform = `translateY(${origin + step}px)`;
+      marker.style.transform = `translateY(calc(-50% + ${step * 2}px))`;
+      marker.style.opacity = '0';
+      void towerStack.offsetWidth;
+      towerStack.style.transition = '';
+      marker.style.transition = '';
+      towerTimers.push(setTimeout(() => {
+        towerStack.style.transform = `translateY(${origin}px)`;
+      }, 250));
+      towerTimers.push(setTimeout(() => {
+        marker.classList.add('is-entering');
+        marker.style.opacity = '1';
+        marker.style.transform = 'translateY(-50%)';
+      }, 1150));
+      towerTimers.push(setTimeout(() => {
+        marker.classList.remove('is-entering');
+        activeRung.classList.add('is-next');
+        status.textContent = r === opps.length - 1 ? '▶ Финал' : `▶ Бой ${r + 1}`;
+        stageAdvance = showCountdown;
+      }, 1850));
+    }
+  }
   syncMatchupText();
   audio.playCue(390, 560, 0.12);
   stageCueTimer = setTimeout(() => audio.playCue(540, 780, 0.13), 520);
-  stageAdvance = showVsSplash;
-  stageTimer = setTimeout(showVsSplash, 3200);
+  stageAdvance = null;
+  stageTimer = setTimeout(showCountdown, 7000);
 }
 
 stageScreen.addEventListener('click', () => stageAdvance?.());
@@ -1951,7 +2140,7 @@ backBtn.addEventListener('click', () => {
   overlayStep = 'fighter';
   modeScreen.hidden = false;
   syncMatchupText();
-  modeChoices[0].focus();
+  selectModeIdx(modeSel);
 });
 
 introStart.addEventListener('click', () => {
@@ -1959,7 +2148,7 @@ introStart.addEventListener('click', () => {
   introScreen.hidden = true;
   modeScreen.hidden = false;
   syncAccessibilityLocks();
-  modeChoices[0].focus();
+  selectModeIdx(modeSel);
 });
 
 function pickMode(nextMode) {
@@ -1980,6 +2169,13 @@ function pickMode(nextMode) {
 }
 
 for (const btn of modeChoices) {
+  btn.addEventListener('focus', () => {
+    modeSel = modeCards.indexOf(btn);
+    modeCards.forEach((card, index) => {
+      card.classList.toggle('selected', index === modeSel);
+      card.setAttribute('aria-pressed', String(index === modeSel));
+    });
+  });
   btn.addEventListener('click', () => pickMode(btn.dataset.modePick));
 }
 
