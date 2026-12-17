@@ -34,6 +34,366 @@ window.fightArt.animations.flint[0] = [
   key: 'flint-stance', x: 0, y: 0, flip: '', box: null, time, sx, centerX
 }));
 
+// Patlach's haircut. Local coordinates follow the tie, including the head tilt.
+{
+  const raised = 'M-122 -70 H-3 V-16 Q-10 -4 -6 15 L-10 26 L-28 31 H-122 Z';
+  const high = 'M-122 -68 H-3 V-16 Q-10 -4 -7 5 L-18 6 L-54 25 H-122 Z';
+  const longTips = 'M-122 -70 H-3 V-15 Q-10 0 -5 16 L-22 38 L-84 64 H-122 Z';
+  const crouched = 'M-122 -66 H-3 V-15 Q-10 0 -6 15 L-19 29 L-91 45 H-122 Z';
+  const landing = 'M-122 -95 H-2 V-15 Q-10 0 -5 16 L-12 26 L-31 34 L-56 36 L-122 56 Z';
+  const airborne = 'M-122 -111 H-2 V-15 Q-10 0 -5 16 L-18 35 H-122 Z';
+  const styles = {
+    'flint-0-0': [[237,41,.63,-.04,'M-63 -29 H-4 V12 L-12 54 H-63 Z']],
+    'flint-0-1': [[243,78,.65,.16,'M-64 -34 H-3 V10 L-8 39 H-64 Z']],
+    'flint-0-3': [[27,103,.62,-1.34,'M-55 -50 H-1 V-5 Q-11 0 -6 12 L-19 48 H-55 Z']],
+    'flint-0-5': [[75,114,.62,-.9,'M-71 -37 H-4 V16 L-18 41 H-71 Z']],
+    'flint-0-6': [[337,41,.74,.39,'M-106 -56 H-5 V12 L-20 21 L-48 17 L-105 41 Z']],
+    'flint-0-10': [[110,42,.73,.01]],
+    'flint-0-12': [[47,33,.73,.02,'M-82 -39 H-4 V18 L-5 72 H-82 Z']],
+    'flint-0-13': [[124,34,.72,.07,'M-69 -40 H-3 V12 L-4 32 L-19 36 L-41 32 H-69 Z']],
+    'flint-0-14': [[42,71,.66,-.83,'M-102 -40 H-3 V10 L-17 42 H-102 Z',-.44,'M47 54 Q48 48 59 49 L66 56 L62 67 L49 64 Z']],
+    'flint-stance': [
+      [320,70,1,0], [724+310,68,.99,0,raised], [1448+323,69,.96,-.035,high]
+    ],
+    'flint-step': [
+      [243,48,.70,0], [512+243,48,.68,0], [1024+215,48,.68,0],
+      [248,512+49,.71,0], [512+246,512+49,.70,0], [1024+216,512+49,.68,0]
+    ],
+    'flint-guard': [
+      [242,139,.70,.14], [512+233,68,.69,.07], [1024+234,68,.63,.1],
+      [277,512+199,.71,.21,crouched], [512+277,512+200,.71,.18,crouched], [1024+277,512+200,.71,.18,crouched]
+    ],
+    'flint-punch': [
+      [423,47,.66,.01,raised], [887+423,47,.64,-.05],
+      [447,444+52,.68,.05], [887+473,444+53,.76,.06]
+    ],
+    'flint-kick': [
+      [400,44,.57,.02,longTips], [887+316,49,.52,.02,longTips],
+      [401,444+49,.57,-.03,longTips], [887+272,444+71,.55,-.15,longTips]
+    ],
+    'flint-jump': [
+      [310,52,.78,0,longTips], [630+276,72,.80,.16,airborne],
+      [318,610+87,.87,.28,airborne], [630+292,610+239,.79,.38,landing]
+    ]
+  };
+  const hairline = new Path2D('M7 3 Q34 -22 69 -15 Q64 -9 69 2 L56 13 L46 10 Q37 3 30 9 Q25 15 27 24 L20 28 Q10 20 7 3 Z');
+  function haircut(c, image, [x,y,size,tilt,edge,templeTilt=0,ear], top) {
+    c.save();
+    // Exclude the overlapping ear on impact and the neighbouring jump cell.
+    const visible = new Path2D(ear || '');
+    visible.rect(0,top,image.width,image.height-top);
+    c.clip(visible,'evenodd');
+    c.translate(x,y);
+    c.rotate(tilt);
+    c.scale(size,size);
+    // Keep the band and the raised fist in the original pose.
+    c.save();
+    const tail = new Path2D(edge || 'M-122 -68 H-3 V-15 Q-10 0 -5 16 L-14 32 H-122 Z');
+    c.clip(tail);
+    c.clearRect(-124,-114,144,184);
+    c.scale(.8,.87);
+    c.clip(tail);
+    c.rotate(-tilt);
+    c.scale(1/size,1/size);
+    c.drawImage(image,0,top,image.width,image.height-top,-x,top-y,image.width,image.height-top);
+    c.restore();
+
+    c.rotate(templeTilt);
+    c.clip(hairline);
+    const skin = c.createRadialGradient(57,1,2,52,1,46);
+    skin.addColorStop(0,'#ffca8b');
+    skin.addColorStop(.4,'#e5a060');
+    skin.addColorStop(.75,'#ad6842');
+    skin.addColorStop(1,'#572d20');
+    c.fillStyle = skin;
+    c.fillRect(6,-22,66,54);
+    for (let j=-16;j<29;j+=2) for (let i=7;i<70;i+=2) {
+      const grain = ((i*781 + j*123 + i*j*97) >>> 3) & 31;
+      c.fillStyle = grain<13 ? '#49251854' : '#ffe3a852';
+      c.fillRect(i+(grain%3)*.5,j+(grain&1),1.3,1.3);
+    }
+    c.strokeStyle = '#6f381cad';
+    c.lineWidth = 3;
+    c.stroke(new Path2D('M7 3 Q34 -22 69 -15'));
+    c.restore();
+  }
+
+  const cache = new WeakMap();
+  window.fightArt.flintSheet = key => {
+    const image = window.fightArt.sprites[key].image;
+    if (!styles[key]) return image;
+    if (!cache.has(image)) {
+      const sheet = document.createElement('canvas');
+      sheet.width = image.width;
+      sheet.height = image.height;
+      const c = sheet.getContext('2d');
+      c.drawImage(image,0,0);
+      for (const pose of styles[key]) {
+        const top = key === 'flint-jump' && pose[1] >= 610 ? 610 : 0;
+        haircut(c,image,pose,top);
+      }
+      cache.set(image,sheet);
+    }
+    return cache.get(image);
+  };
+}
+
+// Patlach's hit reactions and knockout. All contact points are cell-relative.
+{
+  const { sprites, animations: { flint } } = window.fightArt;
+  sprites['flint-hit'] = {
+    url:'assets/characters/flint/flint-hit.png', w:2172, h:724, x:0, y:0
+  };
+  sprites['flint-knockdown'] = {
+    url:'assets/characters/flint/flint-knockdown.png', w:793, h:1983, x:0, y:0
+  };
+
+  // Both reactions fit the existing 13 ticks of hit stun. Hold the recovery
+  // frame until the fighter acts again, including on the last tick of stun.
+  const hit = (sx, width, centerX, time) => ({
+    key:'flint-hit', sx, sy:48, width, height:652, footY:634, centerX,
+    scale:.755, time, box:null
+  });
+  flint[5000] = [hit(22,436,222,5), hit(458,409,207,-1)];
+  flint[5002] = [hit(867,440,219,3), hit(1307,421,202,5), hit(1728,432,206,-1)];
+
+  const fall = (sy, height, centerX, footY, time) => ({
+    key:'flint-knockdown', sx:0, sy, width:793, height, centerX, footY,
+    scale:.625, time, box:null
+  });
+  flint[5030] = [fall(0,556,345,530,16), fall(575,357,355,342,-1)];
+  // Contact, bounce, rest. The last cel also serves as the timeout pose.
+  flint[5150] = [
+    fall(932,466,366,435,5), fall(1398,333,336,304,8), fall(1740,243,374,223,-1)
+  ];
+}
+
+// Patlach's victory. Positions are in the first stance cell, facing right.
+{
+  const { sprites, animations: { flint } } = window.fightArt;
+  const stance = flint[0][0];
+  const pose = (ex, ey, wx, wy, grip, tip) => ({ ex, ey, wx, wy, grip, tip });
+  const lift = [
+    pose(461, 282, 519, 359, -.10),
+    pose(461, 283, 532, 345, -.30),
+    pose(462, 285, 547, 326, -.55),
+    pose(465, 287, 558, 298, -.85),
+    pose(470, 287, 563, 267, -1.14),
+    pose(477, 286, 559, 239, -1.42),
+    pose(486, 283, 548, 213, -1.69),
+    pose(498, 278, 532, 192, -1.90),
+    pose(511, 270, 511, 179, null, [467, 124]),
+    pose(523, 259, 495, 174, null, [442, 116])
+  ];
+  // The elbow drops first on release. The wrist follows a shorter arc back.
+  const lower = [
+    pose(532, 246, 490, 163, null, [435, 108]),
+    pose(524, 260, 499, 173, null, [449, 123]),
+    pose(511, 274, 512, 185, null, [475, 139]),
+    pose(496, 283, 523, 198, -1.88),
+    pose(483, 289, 534, 215, -1.68),
+    pose(473, 292, 544, 237, -1.45),
+    pose(465, 293, 552, 264, -1.15),
+    pose(460, 292, 551, 294, -.88),
+    pose(458, 290, 543, 321, -.54),
+    pose(458, 286, 531, 344, -.30),
+    pose(460, 283, 517, 360, -.08)
+  ];
+  // Interpolate the joint positions, keeping the fist closed until the reach.
+  function motion(keys, drop) {
+    const frames = [];
+    for (let i=0; i<keys.length; i++) {
+      const current = keys[i], next = keys[i+1];
+      if (!next || Boolean(current.tip) !== Boolean(next.tip)) {
+        frames.push(reach(current, drop));
+        continue;
+      }
+      const mid = key => (current[key] + next[key])/2;
+      const tip = current.tip?.map((v,j) => (v + next.tip[j])/2);
+      frames.push(reach(current,drop,1),reach(pose(mid('ex'),mid('ey'),mid('wx'),mid('wy'),
+        tip ? null : mid('grip'),tip),drop,1));
+    }
+    return frames;
+  }
+  const rest = (time, drop) => ({ ...stance, time, drop });
+  const reach = (arm, drop, time = 2) => ({ ...stance, time, drop, arm });
+  // Tip and bridge travel together. The lenses settle before the finger leaves.
+  const push = (drop,time) => reach(pose(534-drop*.18, 240+drop, 483, 159+drop,
+    null, [425, 100+drop]), drop, time);
+  flint[180] = flint[181] = [
+    rest(2,0), rest(2,3), rest(2,7), rest(2,10),
+    ...motion(lift,10),
+    push(10,5), push(9,2), push(6,2), push(3,2), push(1,2), push(0,8),
+    ...motion(lower,0),
+    { ...stance, time:66, drop:0, smirk:true }
+  ];
+
+  // The lens rims pivot down from the ear. Keep the pupils and nose fixed.
+  function drawGlasses(c, drop) {
+    c.save();
+    c.lineCap = 'round';
+    c.lineJoin = 'round';
+    const line = (d, color, width) => {
+      c.strokeStyle = color;
+      c.lineWidth = width;
+      c.stroke(new Path2D(d));
+    };
+    // Restore the skin under the original wire rims, without moving facial pixels.
+    line('M368 84 L397 95', '#ec9e5e', 4.3);
+    line('M398 94 Q397 109 406 109 Q414 109 419 96', '#f4b77e', 5);
+    line('M419 96 L425 94', '#b96b40', 5);
+    c.fillStyle = '#e39a63';
+    c.fill(new Path2D('M422 90 L430 84 L432 95 L431 105 L430 110 L424 98 Z'));
+    line('M433 80 Q437 87 431 99 L431 104','#4a281a',2.4);
+    line('M426 92 L432 89','#391c12',3);
+    line('M398 94 Q404 89 411 92','#341c14',2.5);
+    // Keep the sidepiece pinned above the ear.
+    line('M367 84 L' + (398+drop*.15) + ' ' + (95+drop),'#271d18',2.1);
+    c.translate(drop*.15, drop);
+    for (const [shape, tint] of [['M398 95 Q400 85 413 87 Q423 88 419 97 Q414 110 405 109 Q396 108 398 95 Z', 'rgba(185,221,226,.20)'],
+                         ['M425 94 Q430 82 439 83 Q447 85 442 97 Q439 107 431 107 Q425 106 425 94 Z', 'rgba(196,190,170,.58)']]) {
+      const rim = new Path2D(shape);
+      c.fillStyle = tint;
+      c.fill(rim);
+      c.strokeStyle = '#211b18';
+      c.lineWidth = 2.4;
+      c.stroke(rim);
+    }
+    line('M419 94 Q422 92 425 94','#221914',3.3);
+    line('M400 102 L407 94 M434 98 L440 91','rgba(255,255,237,.68)',2);
+    c.restore();
+  }
+
+  // Composite before the game applies its colour filter, once per pose.
+  let cell, lastFrame;
+  window.fightArt.drawFlintVictory = (target, frame) => {
+    if (!cell) {
+      cell = document.createElement('canvas');
+      cell.width = cell.height = 724;
+    }
+    if (frame !== lastFrame) {
+      const c = cell.getContext('2d');
+      c.clearRect(0, 0, 724, 724);
+      renderVictory(c, frame);
+      lastFrame = frame;
+    }
+    target.drawImage(cell, 0, 0);
+  };
+
+  function renderVictory(c, frame) {
+    const {arm,drop} = frame;
+    c.save();
+    if (arm) {
+      drawArm(c, arm);
+      c.clip(new Path2D('M0 0 H724 V147 H420 L413 165 Q436 175 430 206 Q426 228 414 235 L409 249 L413 314 L494 440 H724 V724 H0 Z'));
+    }
+    if (drop != null) c.clip(new Path2D('M0 0 H724 V79 H434 L430 103 L432 110 H724 V724 H0 Z'));
+    c.drawImage(window.fightArt.flintSheet('flint-stance'),0,0,724,724,0,0,724,724);
+    c.restore();
+    if (drop != null) drawGlasses(c,drop);
+    if (!arm) return;
+    c.save();
+    if (arm.tip) {
+      const [x,y] = arm.tip;
+      const dx = x-arm.wx, dy = y-arm.wy;
+      const scale = Math.hypot(dx,dy)/Math.hypot(35,40);
+      c.translate(x,y);
+      c.rotate(Math.atan2(dy,dx)-Math.atan2(-40,-35));
+      c.scale(-scale,scale);
+      c.translate(-316,-6);
+      c.clip(new Path2D('M268 42 L274 0 H332 V61 L280 63 Q273 52 268 42 Z'));
+      c.drawImage(sprites['flint-0-15'].image,0,0);
+    } else {
+      c.translate(arm.wx,arm.wy);
+      if (arm.grip < -.65) {
+        c.rotate(arm.grip + 1.42);
+        c.scale(1.48,1.48);
+        c.translate(-535,-163);
+        c.clip(new Path2D('M519 126 H570 V172 Q546 181 531 172 L520 161 Z'));
+        c.drawImage(sprites['flint-punch'].image,0,0);
+      } else {
+        c.rotate(arm.grip);
+        c.translate(-511,-366);
+        c.clip(new Path2D('M494 373 Q505 359 524 361 L570 396 V439 H501 L486 393 Z'));
+        c.drawImage(sprites['flint-stance'].image,0,0,724,724,0,0,724,724);
+      }
+    }
+    c.restore();
+  }
+
+  // Project the stance biceps and the three forearm views along the moving arm.
+  // The elbow crease belongs to the flexed view, so it only appears on a bend.
+  // Columns run from the stance elbow to the armpit and outer shoulder.
+  const stanceBasis = new DOMMatrix([414-461,236-282,464-461,201-282,0,0]).inverse();
+  function drawArm(c, arm) {
+    const {ex,ey,wx,wy} = arm;
+    const lift = Math.max(0, Math.min(1, (ex-461)/73));
+    // Keep the triceps attached at the armpit while the elbow comes forward.
+    const ax = 414 + 7*lift, ay = 236 - 7*lift;
+    const bx = 464 - 4*lift, by = 201 - 30*lift;
+    const projected = new DOMMatrix([ax-ex,ay-ey,bx-ex,by-ey,ex,ey]).multiply(stanceBasis);
+    c.save();
+    c.transform(projected.a, projected.b, projected.c, projected.d, ex, ey);
+    c.translate(-461,-282);
+    c.clip(new Path2D(`M432 193 L464 196 Q484 225 476 266 Q473 284 454 ${302-9*lift}
+      Q422 290 414 265 Q410 249 415 235 Q426 222 432 193 Z`));
+    c.drawImage(sprites['flint-stance'].image,0,0);
+    c.restore();
+
+    // Cast the shoulder's shadow onto the flexed biceps.
+    c.save();
+    c.globalCompositeOperation = 'source-atop';
+    c.globalAlpha = .68*lift;
+    const shade = c.createRadialGradient(449,196,17,449,196,33);
+    shade.addColorStop(0,'rgba(61,21,9,.85)');
+    shade.addColorStop(1,'rgba(61,21,9,0)');
+    c.fillStyle = shade;
+    c.fillRect(409,156,80,80);
+    c.restore();
+
+    // Roll the deltoid forward with the upper arm, anchored at the collarbone.
+    c.save();
+    c.clip(new Path2D('M406 141 H442 V184 L445 198 Q437 211 429 215 L414 204 Z'));
+    c.drawImage(sprites['flint-stance'].image,0,0);
+    c.restore();
+    c.save();
+    c.translate(431+3*lift,178+lift);
+    c.scale(1+.10*lift,1+.11*lift);
+    c.rotate(-lift*.29);
+    c.translate(-431,-178);
+    c.clip(new Path2D('M409 154 L424 145 H473 V199 Q465 217 448 211 Q430 209 428 199 Q428 185 410 170 Z'));
+    c.drawImage(sprites['flint-stance'].image,0,0);
+    c.restore();
+
+    const forearm = Math.atan2(wy-ey,wx-ex);
+    const length = Math.hypot(wx-ex,wy-ey);
+    c.save();
+    c.translate(ex,ey);
+    c.rotate(forearm);
+    if (arm.grip != null && arm.grip > -.65) {
+      c.scale(length/98,1);
+      c.rotate(-Math.atan2(84,50));
+      c.translate(-461,-282);
+      c.clip(new Path2D('M436 276 Q446 286 467 276 L480 265 L530 310 L534 366 L491 382 L438 318 Q431 295 436 276 Z'));
+      c.drawImage(sprites['flint-stance'].image,0,0);
+    } else if (arm.grip != null && arm.grip > -1.78) {
+      c.scale(length/51,1.49);
+      c.rotate(-Math.atan2(-19,47));
+      c.translate(-490,-184);
+      c.clip(new Path2D('M482 169 Q495 159 514 161 L526 159 L538 179 L509 208 H485 Q469 189 482 169 Z'));
+      c.drawImage(sprites['flint-punch'].image,0,0);
+    } else {
+      c.scale(length/50,1.40);
+      c.rotate(-Math.atan2(-50,2));
+      c.translate(-556,-628);
+      c.clip(new Path2D('M546 582 L566 579 L583 607 L570 655 L541 642 Q523 622 546 582 Z'));
+      c.drawImage(sprites['flint-punch'].image,0,0);
+    }
+    c.restore();
+  }
+
+}
+
 // Patlach: contact, weight transfer and passing pose on each side.
 window.fightArt.sprites['flint-step'] = {
   url: 'assets/characters/flint/flint-step.png', w: 1536, h: 1024, x: 0, y: 0
@@ -66,6 +426,20 @@ window.fightArt.animations.flint[21] = [...window.fightArt.animations.flint[20]]
   }
   flint[200] = strike('flint-punch', 0, [431,434,433,434], [4,6,3,4], [45,-392,274,-333]);
   flint[220] = strike('flint-punch', 444, [426,431,433,431], [8,7,4,4], [45,-386,297,-317]);
+  // Forward + A. Keep the 7/8/6 timing and the original world-space reach.
+  sprites['flint-lunge'] = {
+    url:'assets/characters/flint/flint-lunge.png', w:1536, h:1024, x:0, y:0
+  };
+  const lunge = (col, row, centerX, footY, time, box=null) => ({
+    key:'flint-lunge', sx:col*768, sy:row*512, width:768, height:512,
+    centerX, footY, scale:.98, time, x:0, y:0, flip:'', box
+  });
+  flint[230] = [
+    lunge(0,0,410,480,4),
+    lunge(1,0,397,480,3),
+    lunge(0,1,448,499,8,[55,-355,217,-160]),
+    lunge(1,1,342,500,6)
+  ];
   flint[250] = strike('flint-kick', 0, [431,436,367,436], [5,6,4,5], [30,-354,298,-254]);
   flint[260] = strike('flint-kick', 444, [434,428,349,428], [10,6,6,8], [36,-452,334,-301]);
 }
@@ -89,12 +463,59 @@ window.fightArt.animations.flint[21] = [...window.fightArt.animations.flint[20]]
   flint[122] = [guard(1,0,4)];
   flint[130] = flint[131] = [guard(1,1,4), guard(2,1)];
   flint[132] = [guard(1,1,4)];
-  flint[150] = [guard(2,0)];
+  sprites['flint-guard-hit'] = {
+    url:'assets/characters/flint/flint-guard-hit.png', w:887, h:1774, x:0, y:0
+  };
+  // The boots stay planted as the forearms absorb the blow.
+  const absorb = (row, centerX, footY) => [
+    { key:'flint-guard-hit', sx:0, sy:row*887, width:887, height:887,
+      scale:.565, centerX, footY, time:5, box:null },
+    guard(2,row)
+  ];
+  flint[150] = absorb(0,448,875);
+  flint[151] = absorb(1,445,860);
   flint[40] = [guard(0,0)];
   flint[41] = flint[42] = flint[43] = flint[50] = flint[51] = flint[52] = [
     jump(0,0,317,602,14), jump(630,0,283,579,20), jump(0,610,314,602)
   ];
   flint[44] = flint[45] = flint[46] = flint[47] = [jump(630,610,254,582,5), guard(0,0,4)];
+
+  // Keep the waistband on the normal jump arc as the kicking leg unfolds.
+  sprites['flint-air-kick'] = {
+    url:'assets/characters/flint/flint-air-kick.png', w:2172, h:724, x:0, y:0
+  };
+  const airKick = (sx,width,centerX,time,box=null) => ({
+    key:'flint-air-kick', sx, sy:0, width, height:724, centerX, footY:802,
+    scale:.58, time, x:0, y:0, flip:'', box
+  });
+  flint[650] = [
+    airKick(0,550,274,5),
+    airKick(550,900,377,12,[108,-155,276,-73]),
+    airKick(1450,722,277,6)
+  ];
+
+  // Match the standing head size. Each pivot sits at the neck in cell coordinates.
+  // The lower contour follows the jaw so the shoulder and guard stay in place.
+  function head(frame, scale, x, y, cut, edge, shoulder = '') {
+    const body = new Path2D(shoulder);
+    body.rect(0, cut, frame.width, frame.height - cut);
+    frame.head = {scale, x, y, body, outline:new Path2D(edge)};
+  }
+  head(flint[50][0], 1.17, 341, 80, 75,
+    'M220 0 V80 H315 L323 85 L337 79 L346 82 Q355 100 377 106 H398 L409 79 V0 Z');
+  head(flint[50][1], 1.14, 304, 102, 95,
+    'M200 0 V95 H279 L287 104 L306 106 Q314 127 339 136 L348 136 L350 128 L375 119 V0 Z');
+  head(flint[50][2], 1.12, 349, 118, 107,
+    'M248 0 V107 H317 L325 121 L349 126 Q355 142 382 153 L393 153 L398 140 L420 136 V0 Z');
+  head(flint[44][0], 1.10, 319, 275, 253,
+    'M210 155 V235 H232 L252 253 H286 L291 251 L297 272 L323 282 Q328 299 351 311 H360 L364 307 L364 301 L369 290 L374 287 L374 283 Q382 282 383 272 L395 260 V155 Z',
+    'M0 238 H240 L255 254 H0 Z');
+  head(flint[650][0], 1.14, 296, 157, 145,
+    'M155 0 V145 H260 L267 160 L296 165 Q305 194 331 210 L342 210 L350 200 L382 193 V0 Z');
+  head(flint[650][1], 1.15, 388, 174, 159,
+    'M250 0 V159 H352 L361 174 L384 177 Q395 211 417 224 L431 226 L438 218 L471 203 V0 Z');
+  head(flint[650][2], 1.14, 360, 179, 155,
+    'M225 0 V155 H329 L336 170 L362 184 Q369 216 389 226 L401 229 L406 227 L411 219 L414 207 L422 206 L450 206 V0 Z');
 }
 
 // Urban's jump: keep the torso on the jump arc while the legs tuck up.
