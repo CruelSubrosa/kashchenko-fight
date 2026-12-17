@@ -455,4 +455,41 @@ window.fightArt.animations.flint[21] = [...window.fightArt.animations.flint[20]]
     jump(0,0,317,602,14), jump(630,0,283,579,20), jump(0,610,314,602)
   ];
   flint[44] = flint[45] = flint[46] = flint[47] = [jump(630,610,254,582,5), guard(0,0,4)];
+
+  // Keep the waistband on the normal jump arc as the kicking leg unfolds.
+  sprites['flint-air-kick'] = {
+    url:'assets/characters/flint/flint-air-kick.png', w:2172, h:724, x:0, y:0
+  };
+  const airKick = (sx,width,centerX,time,box=null) => ({
+    key:'flint-air-kick', sx, sy:0, width, height:724, centerX, footY:802,
+    scale:.58, time, x:0, y:0, flip:'', box
+  });
+  flint[650] = [
+    airKick(0,550,274,5),
+    airKick(550,900,377,12,[108,-155,276,-73]),
+    airKick(1450,722,277,6)
+  ];
+
+  // Match the standing head size. Each pivot sits at the neck in cell coordinates.
+  // The lower contour follows the jaw so the shoulder and guard stay in place.
+  function head(frame, scale, x, y, cut, edge, shoulder = '') {
+    const body = new Path2D(shoulder);
+    body.rect(0, cut, frame.width, frame.height - cut);
+    frame.head = {scale, x, y, body, outline:new Path2D(edge)};
+  }
+  head(flint[50][0], 1.17, 341, 80, 75,
+    'M220 0 V80 H315 L323 85 L337 79 L346 82 Q355 100 377 106 H398 L409 79 V0 Z');
+  head(flint[50][1], 1.14, 304, 102, 95,
+    'M200 0 V95 H279 L287 104 L306 106 Q314 127 339 136 L348 136 L350 128 L375 119 V0 Z');
+  head(flint[50][2], 1.12, 349, 118, 107,
+    'M248 0 V107 H317 L325 121 L349 126 Q355 142 382 153 L393 153 L398 140 L420 136 V0 Z');
+  head(flint[44][0], 1.10, 319, 275, 253,
+    'M210 155 V235 H232 L252 253 H286 L291 251 L297 272 L323 282 Q328 299 351 311 H360 L364 307 L364 301 L369 290 L374 287 L374 283 Q382 282 383 272 L395 260 V155 Z',
+    'M0 238 H240 L255 254 H0 Z');
+  head(flint[650][0], 1.14, 296, 157, 145,
+    'M155 0 V145 H260 L267 160 L296 165 Q305 194 331 210 L342 210 L350 200 L382 193 V0 Z');
+  head(flint[650][1], 1.15, 388, 174, 159,
+    'M250 0 V159 H352 L361 174 L384 177 Q395 211 417 224 L431 226 L438 218 L471 203 V0 Z');
+  head(flint[650][2], 1.14, 360, 179, 155,
+    'M225 0 V155 H329 L336 170 L362 184 Q369 216 389 226 L401 229 L406 227 L411 219 L414 207 L422 206 L450 206 V0 Z');
 }

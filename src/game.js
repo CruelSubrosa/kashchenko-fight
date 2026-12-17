@@ -54,7 +54,8 @@ const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const keys = new Set();
 const pointers = new Map();
 const limbKeys = {KeyA:'lp', KeyS:'rp', KeyZ:'lk', KeyX:'rk'};
-const damage = {200:57, 220:117, 230:91, 250:53, 260:100, 270:90};
+const AIR_KICK = 650;
+const damage = {200:57, 220:117, 230:91, 250:53, 260:100, 270:90, [AIR_KICK]:80};
 const ROSTER = {
   flint: {
     name:'Патлач', genitive:'Патлача', maxHp:1000, speed:6, blockSpeed:3.7, jump:-14.8,
@@ -511,6 +512,7 @@ function fighter(name, x, facing) {
   const spec = ROSTER[name];
   return {name, x, facing, hp:spec.maxHp, maxHp:spec.maxHp, y:0, vy:0, action:0, time:0,
     attack:0, connected:false, stun:0, knock:0, block:false, crouch:false, dash:null, rebound:0, series:0, lastHit:-200,
+    airKickAt:null, landingLag:0,
     energy:0, mem:[], react:0, breathe:0, chain:[], chainIdx:0, _cd:Math.floor(Math.random()*7), _pa:0, _rep:0, _lastCode:0, wantLowBlock:0, cpu:false,
     prevX:x, walkPhase:0, walkBlend:0, walkDir:1};
 }
@@ -557,14 +559,27 @@ function resolveAttack(f, limb) {
   if (limb === 'lp') return forward ? 230 : 200;
   if (limb === 'rp') return 220;
   if (limb === 'lk') return 250;
-  if (limb === 'rk') return held('ArrowDown') ? 250 : 260;
+  if (limb === 'rk') {
+    const jumping = f.y < 0 || f.vy < 0 || (held('ArrowUp') && !held('ArrowDown'));
+    if (f.name === 'flint' && jumping) return AIR_KICK;
+    return held('ArrowDown') ? 250 : 260;
+  }
   return 200;
 }
 
 function attack(f, action) {
   const resolved = animations[f.name][action] ? action : 220;
   const cancelToDash = resolved === 230 && (f.attack === 200 || f.attack === 250) && f.connected;
-  if (f.stun || f.y || (f.attack && !cancelToDash)) return;
+  if (f.stun || f.landingLag || (f.attack && !cancelToDash)) return;
+  if (resolved === AIR_KICK) {
+    if (f.dash || f.airKickAt !== null) return;
+    // Both keys may arrive before the first simulation step on touch or keyboard.
+    if (!f.y && !f.vy) {
+      if (!held('ArrowUp') || held('ArrowDown')) return;
+      f.vy = ROSTER[f.name].jump;
+    }
+    f.airKickAt = f.action === 50 ? f.time : 0;
+  } else if (f.y) return;
   if (f.dash && (f.dash.back || f.dash.ticks > 8)) return;
   if (f.cpu && resolved === 230 && f.energy < 60) { attack(f, 220); return; }
   if (f.cpu && resolved === 230) f.energy -= 60;
@@ -722,6 +737,11 @@ function advance(f, enemy, cpu) {
   if (f.y || f.vy) {
     f.y = Math.min(0, f.y + f.vy);
     f.vy = f.y ? f.vy + .62 : 0;
+    if (!f.y && f.airKickAt !== null) {
+      f.airKickAt = null;
+      if (f.attack === AIR_KICK) f.attack = 0;
+      if (!f.connected && !f.stun) f.landingLag = 7;
+    }
   }
   if (!f.stun && Math.abs(f.knock) > 0.2) {
     f.x += f.knock;
@@ -734,12 +754,23 @@ function advance(f, enemy, cpu) {
     f.x += f.knock;
     f.knock *= .86;
     if (!f.stun) f.knock = 0;
+  } else if (f.landingLag) {
+    f.landingLag--;
+    f.block = f.crouch = false;
+    move(f,44);
   } else if (f.attack) {
     const duration = framesFor(f.name,f.attack).reduce((sum,frame)=>sum+Math.max(1,frame.time),0);
     if (f.attack === 230 && f.time < 14) f.x += f.facing * 8;
+    if (f.attack === AIR_KICK) {
+      const direction = Number(held('ArrowRight')) - Number(held('ArrowLeft'));
+      const spec = ROSTER[f.name];
+      f.x += direction * (direction === -f.facing ? spec.blockSpeed : spec.speed);
+    }
     if (f.time >= duration) {
+      const jumpTime = f.attack === AIR_KICK ? f.airKickAt + f.time : null;
       f.attack = 0;
-      move(f,0);
+      move(f,jumpTime === null ? 0 : 50);
+      if (jumpTime !== null) f.time = jumpTime;
     }
   } else if (f.dash) {
     const spec = ROSTER[f.name];
@@ -822,12 +853,14 @@ function strike(f, victim, box, action) {
   const hb = hurtBox(victim);
   if (box.right < hb.left || box.left > hb.right ||
       box.bottom < hb.top || box.top > hb.bottom) return;
-  const blocked = victim.block && !victim.attack && !victim.y && (action !== 250 || victim.crouch);
+  const guardHeight = action === AIR_KICK ? !victim.crouch : action !== 250 || victim.crouch;
+  const blocked = victim.block && !victim.attack && !victim.y && guardHeight;
   const hitDamage = ROSTER[f.name].damage?.[action] ?? damage[action];
   victim.hp = Math.max(0,victim.hp-(blocked ? 4 : hitDamage));
   victim.knock = f.facing*(blocked ? 3 : 9);
   victim.stun = blocked ? 9 : 13;
   victim.attack = 0;
+  victim.landingLag = 0;
   victim.dash = null;
   if (blocked && ROSTER[victim.name].rebound) victim.rebound = 38;
   if (victim.name === 'flint') {
@@ -1216,7 +1249,7 @@ function drawFighter(f) {
       frame = animations.flint[5002][0];
     } else if (f.action === 0 && f.vy < 0) frame = animations.flint[40][0];
     else if (f.action === 0 && f.time < 10) {
-      const exit = {11:12, 131:12, 151:12, 121:122, 150:122, 50:44}[f.previousAction];
+      const exit = {11:12, 131:12, 151:12, 121:122, 150:122, 50:44, [AIR_KICK]:44}[f.previousAction];
       if (exit && f.time <= (exit === 44 ? 9 : exit === 12 ? 7 : 4)) {
         frame = frameAt(animations.flint[exit], f.time - 1, false);
       }
@@ -1251,6 +1284,18 @@ function drawFighter(f) {
     if (frame.drop != null) window.fightArt.drawFlintVictory(ctx, frame);
     else {
       const sheet = window.fightArt.flintSheet(frame.key);
+      if (frame.head) {
+        const {scale:zoom, x, y, body, outline} = frame.head;
+        // Leave room above the cell for the ponytail on takeoff.
+        ctx.save();
+        ctx.clip(body);
+        ctx.drawImage(sheet, frame.sx, frame.sy, width, height, 0, 0, width, height);
+        ctx.restore();
+        ctx.translate(x, y);
+        ctx.scale(zoom, zoom);
+        ctx.translate(-x, -y);
+        ctx.clip(outline);
+      }
       ctx.drawImage(sheet, frame.sx, frame.sy ?? 0, width, height, 0, 0, width, height);
     }
     if (frame.smirk) {
@@ -1596,7 +1641,7 @@ function tryDash(f, code) {
   const isLeft = code === 'ArrowLeft';
   if (!isLeft && code !== 'ArrowRight') return;
   const lastTap = isLeft ? lastLeftTap : lastRightTap;
-  if (ticks - lastTap <= 16 && !f.attack && !f.stun && !f.y && !f.crouch && !f.dash) {
+  if (ticks - lastTap <= 16 && !f.attack && !f.stun && !f.landingLag && !f.y && !f.crouch && !f.dash) {
     const dir = isLeft ? -1 : 1;
     const back = dir !== f.facing;
     f.dash = { dir, ticks: back ? 13 : 14, back };
@@ -1700,7 +1745,7 @@ function loop(now) {
             const f=fighters[0];
             const action=resolveAttack(f,pending.limb);
             attack(f,action);
-            if(f.attack===action) pending=null;
+            if(f.attack===action || action===AIR_KICK) pending=null;
           }
         }
         update();
