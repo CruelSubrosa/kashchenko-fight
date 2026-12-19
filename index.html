@@ -6,11 +6,12 @@
 <meta name="theme-color" content="#131b17">
 <link rel="icon" href="data:,">
 <title>Напротив Кащенко</title>
-<link rel="stylesheet" href="./src/game.css?v=20261216a">
+<link rel="stylesheet" href="./src/game.css?v=20261218c">
 <script src="https://telegram.org/js/telegram-web-app.js" defer></script>
 <script src="./src/art.js?v=20261217-merge6" defer></script>
 <script src="./src/audio.js?v=20261217-merge6" defer></script>
-<script src="./src/game.js?v=20261217-merge6" defer></script>
+<script src="./src/online.js?v=20261218c" defer></script>
+<script src="./src/game.js?v=20261218c" defer></script>
 </head>
 <body>
 <main>
@@ -43,6 +44,10 @@
                 <strong>ТРЕНИРОВКА</strong>
                 <span>Груша не отвечает, пробуй приёмы</span>
             </button>
+            <button type="button" class="mode-card" data-mode="online" data-mode-pick="online" disabled>
+                <strong>ОНЛАЙН</strong>
+                <span>P2P-комната поиска соперников</span>
+            </button>
         </div>
     </div>
 </div>
@@ -51,6 +56,21 @@
 <canvas width="1280" height="720"></canvas>
 <div id="overlay" hidden>
 <h2 id="message">АРЕНА ГОТОВА</h2>
+<div class="online-select-bar" id="online-select-bar" hidden>
+<div class="online-select-arena" id="online-select-arena"></div>
+<div class="online-select-sides">
+<div class="online-side" id="online-side-left">
+<strong class="online-side-nick"></strong>
+<span class="online-side-fighter"></span>
+<span class="online-side-state"></span>
+</div>
+<div class="online-side" id="online-side-right">
+<strong class="online-side-nick"></strong>
+<span class="online-side-fighter"></span>
+<span class="online-side-state"></span>
+</div>
+</div>
+</div>
 <div class="picker" aria-label="Выбор бойцов" hidden>
 <div class="pick-bar">
 <div class="mk-grid" role="group" aria-label="Бойцы"></div>
@@ -59,6 +79,45 @@
 <div class="loc-picker" aria-label="Выбор локации" hidden>
 <p class="loc-matchup" id="loc-matchup"></p>
 <div class="loc-grid" role="group" aria-label="Локации"></div>
+</div>
+<div class="online-lobby" id="online-lobby" role="region" aria-label="Онлайн-комната" hidden>
+<div class="online-invite" id="online-invite" hidden>
+<p class="online-invite-text" id="online-invite-text" role="alert"></p>
+<input type="text" id="online-invite-url" class="online-invite-url" readonly aria-label="Ссылка приглашения" hidden>
+<div class="online-invite-actions">
+<button type="button" id="online-accept" class="online-accept" aria-describedby="online-invite-text">Принять</button>
+<button type="button" id="online-join-invite" class="online-accept" hidden>Войти в бой</button>
+<button type="button" id="online-recopy-link" class="online-decline" hidden>Скопировать ещё раз</button>
+<button type="button" id="online-decline" class="online-decline">Отказаться</button>
+<button type="button" id="online-cancel" class="online-decline" hidden>Отменить</button>
+</div>
+</div>
+<div class="online-panel">
+<div class="online-status-row">
+<span class="online-dot" id="online-dot" aria-hidden="true"></span>
+<span class="online-status" id="online-status" aria-live="polite">Подключение к P2P-сети…</span>
+<button type="button" id="online-retry" class="online-retry" hidden>Повторить</button>
+</div>
+<div class="online-form">
+<label class="online-field" for="online-nick">
+<span class="online-label">Твой ник</span>
+<input type="text" id="online-nick" class="online-input" maxlength="24" autocomplete="nickname" enterkeyhint="go" aria-describedby="online-hint">
+</label>
+<label class="online-toggle" id="online-toggle" for="online-ready">
+<input type="checkbox" id="online-ready">
+<span>Ищу бой</span>
+</label>
+<button type="button" id="online-copy-link" class="online-link-btn">Пригласить по ссылке</button>
+</div>
+<p class="online-hint" id="online-hint" aria-live="polite"></p>
+</div>
+<div class="online-list-wrap">
+<div class="online-list-head">
+<span>Игроки в поиске</span>
+<span class="online-count" id="online-count">0</span>
+</div>
+<ul class="online-players" id="online-players" aria-live="polite"></ul>
+</div>
 </div>
 <div class="overlay-actions">
 <span class="fighter-mode-label">РЕЖИМ / 1 ИГРОК</span>
