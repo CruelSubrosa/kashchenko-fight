@@ -811,8 +811,8 @@ function attack(f, action) {
   f.crouch = false;
   move(f, resolved);
   const heavy = resolved === 220 || resolved === 230 || resolved === 260 || resolved === 270;
-  audio.playSwing(heavy);
-  if (isOnlineHost()) netEvents.push({ e:'swing', heavy });
+  audio.playSwing(heavy, f.name);
+  if (isOnlineHost()) netEvents.push({ e:'swing', heavy, fighter: f.name });
 }
 
 function inputFromState(f, inp) {
@@ -961,7 +961,9 @@ function advance(f, enemy, cpu) {
   f.rebound = Math.max(0, f.rebound-1);
   if (!f.attack && !f.dash) f.facing = enemy.x >= f.x ? 1 : -1;
   if (f.y || f.vy) {
+    const wasAir = f.y < 0; const prevVy = f.vy;
     f.y = Math.min(0, f.y + f.vy);
+    if (wasAir && f.y === 0) audio.playLanding(f.name, Math.min(1.25, Math.max(0.45, Math.abs(prevVy) / 14)));
     f.vy = f.y ? f.vy + .62 : 0;
     if (!f.y && f.airKickAt !== null) {
       f.airKickAt = null;
@@ -1136,8 +1138,8 @@ function strike(f, victim, box, action) {
   const hitX = (Math.max(box.left, hb.left) + Math.min(box.right, hb.right)) / 2;
   const hitY = (Math.max(box.top, hb.top) + Math.min(box.bottom, hb.bottom)) / 2;
   sparks.push({x:hitX,y:hitY,age:0,blocked});
-  audio.playHit(hitDamage >= 90, blocked);
-  if (isOnlineHost()) netEvents.push({ e:'hit', x:Math.round(hitX), y:Math.round(hitY), heavy:hitDamage >= 90, blocked });
+  audio.playHit(hitDamage >= 90, blocked, victim.name);
+  if (isOnlineHost()) netEvents.push({ e:'hit', x:Math.round(hitX), y:Math.round(hitY), heavy:hitDamage >= 90, blocked, fighter: victim.name });
   hitstop = !victim.hp ? 9 : blocked ? 4 : (hitDamage >= 90 ? 7 : 4);
 }
 
@@ -1264,7 +1266,7 @@ function finishMatch(a, b, draw, leftWon) {
     online.sendNet({ k:'end', ticks, draw, leftWon, leftHp:a.hp, rightHp:b.hp });
   }
   if (draw) {
-    audio.playCue(360, 300, 0.22);
+    audio.playDrawDrum();
   }
 
   if (mode === 'tournament') {
@@ -1332,15 +1334,17 @@ function updateKo() {
         loser.vy = -3.4;
         ko.vx *= .45;
         move(loser, 5150);
-        audio.playHit(false, true);
-        if (isOnlineHost()) netEvents.push({ e:'koBounce' });
+        audio.playBodyBounce(loser.name);
+        if (isOnlineHost()) netEvents.push({ e:'koBounce', fighter: loser.name });
       } else {
         loser.vy = 0;
         ko.vx = 0;
         ko.landed = true;
         move(winner, 180);
-        audio.playCue(leftWon ? 620 : 280, leftWon ? 880 : 160, 0.22);
-        if (isOnlineHost()) netEvents.push({ e:'koLand', leftWon });
+        audio.playBodySlam(loser.name);
+        const localWon = mode !== 'online' ? leftWon : (online?.isHost?.() ? leftWon : !leftWon);
+        if (localWon) audio.playVictoryGong(); else audio.playDrawDrum();
+        if (isOnlineHost()) netEvents.push({ e:'koLand', leftWon, fighter: loser.name });
       }
     }
     loser.time++;
@@ -2122,6 +2126,8 @@ function triggerDashDir(f, dir) {
   if (!f || !running || f.attack || f.stun || f.landingLag || f.y || f.crouch || f.dash) return;
   const back = dir !== f.facing;
   f.dash = { dir, ticks: back ? 13 : 14, back };
+  audio.playDash(back, f.name);
+  if (isOnlineHost()) netEvents.push({ e:'dash', back, fighter: f.name });
   if (back) f.vy = -3.6;
 }
 
@@ -2359,7 +2365,7 @@ function tickCountdown(now) {
   if (raw !== countdownStep) {
     countdownStep = raw;
     countdownShow(String(3 - raw), raw === 2 ? 'count--one' : '');
-    audio.playCue(raw === 2 ? 680 : 580, raw === 2 ? 880 : 740, 0.14);
+    audio.playCountdownDrum(raw);
   }
 }
 
@@ -2376,7 +2382,7 @@ function showCountdown() {
   stageScreen.hidden = false;
   countdownEl.hidden = false;
   countdownShow('3', '');
-  audio.playCue(520, 680, 0.13);
+  audio.playCountdownDrum(0);
   syncMatchupText();
 }
 
@@ -2386,7 +2392,7 @@ function beginMatch() {
   reset();
   overlay.hidden = true;
   running = true;
-  audio.playCue(860, 1120, 0.15);
+  audio.playFightGong();
   syncMatchupText();
 }
 
@@ -2405,7 +2411,7 @@ function showVsSplash() {
   vsView.hidden = false;
   stageScreen.hidden = false;
   syncMatchupText();
-  audio.playCue(520, 780, 0.14);
+  audio.playUiDrum(true);
   stageAdvance = mode === 'online' ? null : showCountdown;
   stageTimer = setTimeout(showCountdown, 1300);
 }
@@ -2512,8 +2518,8 @@ function showTowerScreen(afterVictory = false) {
     }
   }
   syncMatchupText();
-  audio.playCue(390, 560, 0.12);
-  stageCueTimer = setTimeout(() => audio.playCue(540, 780, 0.13), 520);
+  audio.playUiDrum(false);
+  stageCueTimer = setTimeout(() => audio.playUiDrum(true), 520);
   stageAdvance = null;
   stageTimer = setTimeout(showCountdown, 7000);
 }
@@ -2771,7 +2777,7 @@ if (online && onlineLobby) {
   online.onEvent(evt => {
     if (mode !== 'online') return;
     if (evt.type === 'incoming') {
-      audio.playCue(520, 760, 0.14);
+      audio.playUiDrum(true);
     } else if (evt.type === 'enter_select' && evt.match) {
       if (!Object.hasOwn(LOCATIONS, evt.match.arena) || !Object.hasOwn(ROSTER, evt.match.selfFighter)) {
         online.abortMatch('Неизвестный боец или арена');
@@ -2862,13 +2868,14 @@ if (online && onlineLobby) {
         }
         if (Array.isArray(msg.ev)) {
           for (const e of msg.ev) {
-            if (e.e === 'swing') audio.playSwing(Boolean(e.heavy));
+            if (e.e === 'swing') audio.playSwing(Boolean(e.heavy), e.fighter || null);
             else if (e.e === 'hit') {
               sparks.push({ x: e.x, y: e.y, age: 0, blocked: Boolean(e.blocked) });
-              audio.playHit(Boolean(e.heavy), Boolean(e.blocked));
+              audio.playHit(Boolean(e.heavy), Boolean(e.blocked), e.fighter || null);
             } else if (e.e === 'chase') audio.playChase();
-            else if (e.e === 'koBounce') audio.playHit(false, true);
-            else if (e.e === 'koLand') audio.playCue(e.leftWon ? 620 : 280, e.leftWon ? 880 : 160, 0.22);
+            else if (e.e === 'dash') audio.playDash(Boolean(e.back), e.fighter || null);
+            else if (e.e === 'koBounce') audio.playBodyBounce(e.fighter || null);
+            else if (e.e === 'koLand') { audio.playBodySlam(e.fighter || null); if (!e.leftWon) audio.playVictoryGong(); else audio.playDrawDrum(); }
             else if (e.e === 'crowd') audio.playCrowdOutcome(!e.draw && !e.leftWon, Boolean(e.draw));
           }
         }
