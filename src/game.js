@@ -90,7 +90,7 @@ const keys = new Set();
 const pointers = new Map();
 const limbKeys = {KeyA:'lp', KeyS:'rp', KeyZ:'lk', KeyX:'rk'};
 const AIR_KICK = 650;
-const damage = {200:57, 220:117, 230:91, 250:53, 260:100, 270:90, [AIR_KICK]:80};
+const damage = {200:57, 220:117, 230:91, 240:125, 245:90, 250:53, 260:100, 270:90, [AIR_KICK]:80};
 const ROSTER = {
   flint: {
     name:'Патлач', genitive:'Патлача', maxHp:1000, speed:6, blockSpeed:3.7, jump:-14.8,
@@ -768,11 +768,12 @@ function localInputState() {
 function resolveAttackFromState(f, limb, inp) {
   const forward = (inp.h || 0) === f.facing;
   if (limb === 'lp') return forward ? 230 : 200;
-  if (limb === 'rp') return 220;
+  if (limb === 'rp') return (f.name === 'flint' && inp.d && !f.y) ? 240 : 220;
   if (limb === 'lk') return 250;
   if (limb === 'rk') {
     const jumping = f.y < 0 || f.vy < 0 || (inp.u && !inp.d);
     if (f.name === 'flint' && jumping) return AIR_KICK;
+    if (f.name === 'flint' && inp.d && !f.y) return 245;
     return inp.d ? 250 : 260;
   }
   return 200;
@@ -810,7 +811,7 @@ function attack(f, action) {
   f.block = false;
   f.crouch = false;
   move(f, resolved);
-  const heavy = resolved === 220 || resolved === 230 || resolved === 260 || resolved === 270;
+  const heavy = resolved === 220 || resolved === 230 || resolved === 240 || resolved === 245 || resolved === 260 || resolved === 270;
   audio.playSwing(heavy);
   if (isOnlineHost()) netEvents.push({ e:'swing', heavy });
 }
@@ -999,6 +1000,7 @@ function advance(f, enemy, cpu) {
     }
     const duration = framesFor(f.name,f.attack).reduce((sum,frame)=>sum+Math.max(1,frame.time),0);
     if (f.attack === 230 && f.time < LUNGE_FRAMES) f.x += f.facing * LUNGE_STEP;
+    if (f.attack === 240 && f.time >= 6 && f.time < 13) f.x += f.facing * 3.5;
     if (f.attack === AIR_KICK) {
       const direction = (mode === 'online' && f === fighters[1])
         ? (remoteInput.h || 0)
@@ -1093,7 +1095,7 @@ function strike(f, victim, box, action) {
   const hb = hurtBox(victim);
   if (box.right < hb.left || box.left > hb.right ||
       box.bottom < hb.top || box.top > hb.bottom) return;
-  const guardHeight = action === AIR_KICK ? !victim.crouch : action !== 250 || victim.crouch;
+  const guardHeight = action === AIR_KICK ? !victim.crouch : (action !== 250 && action !== 245) || victim.crouch;
   const blocked = victim.block && !victim.attack && !victim.y && guardHeight;
   const hitDamage = ROSTER[f.name].damage?.[action] ?? damage[action];
   victim.hp = Math.max(0,victim.hp-(blocked ? 4 : hitDamage));
@@ -1120,6 +1122,16 @@ function strike(f, victim, box, action) {
     f.knock = -f.facing * (blocked ? 3.5 : 4.5);
   }
 
+  if (!blocked && action === 240 && victim.hp > 0) {
+    victim.vy = -8.6;
+    victim.y = Math.min(victim.y, -2);
+    victim.knock = f.facing * 7.5;
+  }
+  if (!blocked && action === 245 && victim.hp > 0) {
+    victim.vy = -5.2;
+    victim.y = Math.min(victim.y, -2);
+    victim.knock = f.facing * 5;
+  }
   if (!blocked) {
     victim.series = 0;
     f.series = ticks-f.lastHit <= 120 ? f.series+1 : 1;
