@@ -484,6 +484,144 @@ window.fightAudio = (() => {
 
   document.addEventListener('visibilitychange', syncMix);
 
+  let storyScene = null;
+  let storyNodes = [];
+  let storyTimers = [];
+
+  function stopStoryNodes() {
+    storyTimers.forEach(t => clearInterval(t));
+    storyTimers = [];
+    storyNodes.forEach(n => {
+      try { n.stop && n.stop(); } catch {}
+      try { n.disconnect && n.disconnect(); } catch {}
+    });
+    storyNodes = [];
+    storyScene = null;
+  }
+
+  function startLake(now) {
+    storyScene = 'lake';
+    const src = makeLoop(pinkBuf, 0);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = 380;
+    const lfo = ctx.createOscillator();
+    const lfoGain = ctx.createGain();
+    lfo.frequency.value = 0.2;
+    lfoGain.gain.value = 170;
+    lfo.connect(lfoGain).connect(lp.frequency);
+    lfo.start();
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.18, now + 0.35);
+    src.connect(lp).connect(g).connect(fxGain);
+    storyNodes.push(src, lp, lfo, lfoGain, g);
+    const playChirp = (t) => {
+      if (!ctx || ctx.state !== 'running' || muted) return;
+      const osc = ctx.createOscillator();
+      const og = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(2350 + Math.random() * 250, t);
+      osc.frequency.exponentialRampToValueAtTime(3250, t + 0.04);
+      osc.frequency.exponentialRampToValueAtTime(2050, t + 0.09);
+      og.gain.setValueAtTime(0.0005, t);
+      og.gain.linearRampToValueAtTime(0.032, t + 0.02);
+      og.gain.exponentialRampToValueAtTime(0.0005, t + 0.095);
+      osc.connect(og).connect(fxGain);
+      osc.start(t);
+      osc.stop(t + 0.11);
+      storyNodes.push(osc, og);
+    };
+    playChirp(now + 0.45);
+    const birdTimer = setInterval(() => playChirp(ctx.currentTime + 0.02), 1400);
+    storyTimers.push(birdTimer);
+  }
+
+  function startCity(now) {
+    storyScene = 'city';
+    const src = makeLoop(pinkBuf, 0.7);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = 250;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.22, now + 0.25);
+    src.connect(lp).connect(g).connect(fxGain);
+    storyNodes.push(src, lp, g);
+    const sOsc = ctx.createOscillator();
+    const sLfo = ctx.createOscillator();
+    const sLfoGain = ctx.createGain();
+    const sLp = ctx.createBiquadFilter();
+    const sGain = ctx.createGain();
+    sOsc.type = 'triangle';
+    sOsc.frequency.value = 690;
+    sLfo.frequency.value = 0.65;
+    sLfoGain.gain.value = 130;
+    sLfo.connect(sLfoGain).connect(sOsc.frequency);
+    sLp.type = 'lowpass';
+    sLp.frequency.value = 760;
+    sGain.gain.setValueAtTime(0.0005, now);
+    sGain.gain.linearRampToValueAtTime(0.042, now + 0.55);
+    sOsc.connect(sLp).connect(sGain).connect(fxGain);
+    sOsc.start(now);
+    sLfo.start(now);
+    storyNodes.push(sOsc, sLfo, sLfoGain, sLp, sGain);
+  }
+
+  function playBassChord(t, freqs, dur, peak, lpStart = 1200, lpEnd = 200) {
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(lpStart, t);
+    lp.frequency.exponentialRampToValueAtTime(lpEnd, t + dur);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0005, t);
+    g.gain.linearRampToValueAtTime(peak, t + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
+    lp.connect(g).connect(fxGain);
+    storyNodes.push(lp, g);
+    for (let i = 0; i < freqs.length; i++) {
+      const osc = ctx.createOscillator();
+      osc.type = i === 0 ? 'triangle' : 'sawtooth';
+      osc.frequency.setValueAtTime(freqs[i], t);
+      osc.connect(lp);
+      osc.start(t);
+      osc.stop(t + dur + 0.03);
+      storyNodes.push(osc);
+    }
+  }
+
+  function startSting1(now) {
+    storyScene = 'sting1';
+    playBassChord(now, [55, 110, 165], 0.65, 0.24, 900, 160);
+    const sub = ctx.createOscillator();
+    const sg = ctx.createGain();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(105, now);
+    sub.frequency.exponentialRampToValueAtTime(46, now + 0.55);
+    sg.gain.setValueAtTime(0.0005, now);
+    sg.gain.linearRampToValueAtTime(0.28, now + 0.015);
+    sg.gain.exponentialRampToValueAtTime(0.0005, now + 0.6);
+    sub.connect(sg).connect(fxGain);
+    sub.start(now); sub.stop(now + 0.63);
+    storyNodes.push(sub, sg);
+  }
+
+  function startSting2(now) {
+    storyScene = 'sting2';
+    playBassChord(now, [41.2, 82.4, 123.5], 0.62, 0.23, 1200, 220);
+    playBassChord(now + 0.64, [49.0, 98.0, 146.8], 0.20, 0.19, 950, 260);
+    playBassChord(now + 0.86, [41.2, 82.4, 123.5, 164.8], 1.15, 0.26, 1500, 200);
+    const noise = ctx.createBufferSource();
+    noise.buffer = whiteBuf;
+    const nlp = ctx.createBiquadFilter();
+    nlp.type = 'bandpass'; nlp.frequency.value = 900; nlp.Q.value = 0.8;
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(0.0005, now + 0.86);
+    ng.gain.linearRampToValueAtTime(0.06, now + 0.87);
+    ng.gain.exponentialRampToValueAtTime(0.0005, now + 0.98);
+    noise.connect(nlp).connect(ng).connect(fxGain);
+    noise.start(now + 0.86, Math.random() * 0.3, 0.14);
+    storyNodes.push(noise, nlp, ng);
+  }
+
   return {
     unlock,
     isMuted: () => muted,
@@ -615,6 +753,20 @@ window.fightAudio = (() => {
         src.connect(f).connect(g).connect(parkGain);
         src.start(now, Math.random() * 2, 1.58);
       }
+    },
+    setStoryScene(scene) {
+      if (!scene) { stopStoryNodes(); return; }
+      if (!ctx || ctx.state !== 'running' || muted) return;
+      if ((scene === 'lake' || scene === 'city') && scene === storyScene) return;
+      const now = ctx.currentTime;
+      stopStoryNodes();
+      if (scene === 'lake') startLake(now);
+      else if (scene === 'city') startCity(now);
+      else if (scene === 'sting1') startSting1(now);
+      else if (scene === 'sting2') startSting2(now);
+    },
+    stopStoryAudio() {
+      stopStoryNodes();
     },
   };
 })();

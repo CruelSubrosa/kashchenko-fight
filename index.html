@@ -11,6 +11,7 @@
 <script src="./src/art.js?v=20261217-merge6" defer></script>
 <script src="./src/audio.js?v=20261217-merge6" defer></script>
 <script src="./src/online.js?v=20261218c" defer></script>
+<script src="./src/story.js?v=20261221a" defer></script>
 <script src="./src/game.js?v=20261218c" defer></script>
 </head>
 <body>
@@ -136,6 +137,12 @@
 <div class="vs-center"><span class="vs-sub"></span><strong class="vs-badge">ПРОТИВ</strong></div>
 <div class="vs-fighter vs-right"><img alt="" width="100" height="100"><span class="vs-name"></span></div>
 </div>
+</div>
+<div id="story-screen" class="story-screen" hidden role="region" aria-label="Сюжетная вставка">
+  <img id="story-img" class="story-img" alt="" width="1280" height="720">
+  <div id="story-bubble" class="story-bubble" hidden></div>
+  <div id="story-dots" class="story-dots" aria-hidden="true"></div>
+  <button type="button" id="story-skip" class="story-skip">Пропустить</button>
 </div>
 </section>
 <section class="controls" aria-label="Управление">
