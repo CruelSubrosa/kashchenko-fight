@@ -6,14 +6,20 @@
 <meta name="theme-color" content="#131b17">
 <link rel="icon" href="data:,">
 <title>Напротив Кащенко</title>
-<link rel="stylesheet" href="./src/game.css?v=20261216a">
+<link rel="stylesheet" href="./src/game.css?v=20261217w">
 <script src="https://telegram.org/js/telegram-web-app.js" defer></script>
-<script src="./src/art.js?v=20261217-merge6" defer></script>
-<script src="./src/audio.js?v=20261217-merge6" defer></script>
-<script src="./src/game.js?v=20261217-merge6" defer></script>
+<script src="./src/art.js?v=20261217w" defer></script>
+<script src="./src/audio.js?v=20261220b" defer></script>
+  <script src="./src/bonus.js?v=20261220b" defer></script>
+<script src="./src/story.js?v=20261221a" defer></script>
+<script src="./src/arkhangel.js?v=20261222a" defer></script>
+<script src="./src/game.js?v=20261220b" defer></script>
 </head>
 <body>
 <main>
+<header><h2 id="header-title" class="header-title" hidden></h2><div class="header-meta"><span id="matchup">Урбан · Озон</span><button type="button" id="exit-fight" class="sound-btn" hidden>В МЕНЮ</button><button type="button" id="sound-toggle" class="sound-btn" aria-pressed="true"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path class="sound-wave" d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14"/><path class="sound-mute" d="M22 9l-6 6M16 9l6 6" hidden/></svg><span class="sound-label">Звук</span></button></div></header>
+<section class="arena" aria-label="Арена">
+<canvas width="1280" height="720"></canvas>
 <div id="intro-screen" class="intro-screen">
   <div class="intro-bg">
     <img src="assets/locations/park/park-0-0.jpg" alt="" width="1774" height="887">
@@ -23,7 +29,7 @@
     <h1>КАЩЕНКО ФАЙТ</h1>
     <div class="intro-divider" aria-hidden="true"></div>
     <p class="intro-slogan">КТО ТЕРПИТ, ТОТ ВЫЖИВАЕТ</p>
-    <button type="button" id="intro-start" disabled>СТАРТ</button>
+    <button type="button" id="intro-start" disabled>ЗАГРУЗКА…</button>
   </div>
 </div>
 <div id="mode-screen" class="mode-screen" hidden>
@@ -43,12 +49,13 @@
                 <strong>ТРЕНИРОВКА</strong>
                 <span>Груша не отвечает, пробуй приёмы</span>
             </button>
+            <button type="button" class="mode-card" data-mode="bonus" data-mode-pick="bonus" disabled>
+                <strong>БОНУС</strong>
+                <span>Разбей Crown за 15 сек</span>
+            </button>
         </div>
     </div>
 </div>
-<header><h2 id="header-title" class="header-title" hidden></h2><div class="header-meta"><span id="matchup">Урбан · Озон</span><button type="button" id="exit-fight" class="sound-btn" hidden>В МЕНЮ</button><button type="button" id="sound-toggle" class="sound-btn" aria-pressed="true"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path class="sound-wave" d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14"/><path class="sound-mute" d="M22 9l-6 6M16 9l6 6" hidden/></svg><span class="sound-label">Звук</span></button></div></header>
-<section class="arena" aria-label="Арена">
-<canvas width="1280" height="720"></canvas>
 <div id="overlay" hidden>
 <h2 id="message">АРЕНА ГОТОВА</h2>
 <div class="picker" aria-label="Выбор бойцов" hidden>
@@ -77,6 +84,29 @@
 <div class="vs-center"><span class="vs-sub"></span><strong class="vs-badge">ПРОТИВ</strong></div>
 <div class="vs-fighter vs-right"><img alt="" width="100" height="100"><span class="vs-name"></span></div>
 </div>
+</div>
+<div id="bonus-end" class="bonus-end" hidden>
+  <div class="bonus-grade" id="bonus-grade">S</div>
+  <div class="bonus-title" id="bonus-title">В ХЛАМ!</div>
+  <div class="bonus-pct" id="bonus-pct">100%</div>
+  <div class="bonus-actions">
+    <button type="button" id="bonus-finale">ФИНАЛ</button>
+    <button type="button" id="bonus-retry">ЕЩЁ РАЗ</button>
+    <button type="button" id="bonus-menu" class="back-btn">В МЕНЮ</button>
+  </div>
+</div>
+<div id="arkhangel-screen" class="arkhangel-screen" hidden role="region" aria-label="Финальная сцена Архангел">
+  <canvas id="arkhangel-canvas" width="1280" height="720"></canvas>
+  <div class="arkhangel-actions">
+    <button type="button" id="arkhangel-retry">ЕЩЁ РАЗ</button>
+    <button type="button" id="arkhangel-menu" class="back-btn">В МЕНЮ</button>
+  </div>
+</div>
+<div id="story-screen" class="story-screen" hidden role="region" aria-label="Сюжетная вставка">
+  <img id="story-img" class="story-img" alt="" width="1280" height="720">
+  <div id="story-bubble" class="story-bubble" hidden></div>
+  <div id="story-dots" class="story-dots" aria-hidden="true"></div>
+  <button type="button" id="story-skip" class="story-skip">Пропустить</button>
 </div>
 </section>
 <section class="controls" aria-label="Управление">
