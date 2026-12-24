@@ -293,6 +293,77 @@ window.fightAudio = (() => {
     osc.stop(now + dur + 0.02);
   }
 
+  const FIGHTER_WEIGHT = { flint: 0.62, brick: 0.78, urban: 1.0, maslo: 0.58 };
+  const HIT_LEVEL = 1, SLAM_LEVEL = 1, GONG_LEVEL = 1;
+  function weightOf(id) { return FIGHTER_WEIGHT[id] ?? 0.75; }
+  function vary(v, pct) { return v * (1 + (Math.random() * 2 - 1) * pct); }
+  function fxPan(spread = 0.3) {
+    if (!ctx.createStereoPanner) return null;
+    const p = ctx.createStereoPanner();
+    p.pan.value = (Math.random() * 2 - 1) * spread;
+    p.connect(fxGain);
+    return p;
+  }
+  function noiseLayer(t, dest, o) {
+    const src = ctx.createBufferSource();
+    src.buffer = o.buf === 'pink' ? pinkBuf : whiteBuf;
+    const f = ctx.createBiquadFilter();
+    f.type = o.type || 'bandpass';
+    f.Q.value = vary(o.q ?? 1, 0.1);
+    const d = vary(o.d, 0.15);
+    f.frequency.setValueAtTime(vary(o.f0, 0.06), t);
+    if (o.f1) f.frequency.exponentialRampToValueAtTime(vary(o.f1, 0.06), t + (o.sweep ?? o.a + d));
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0005, t);
+    g.gain.linearRampToValueAtTime(o.peak, t + o.a);
+    g.gain.exponentialRampToValueAtTime(0.0005, t + o.a + d);
+    src.connect(f).connect(g).connect(dest);
+    src.start(t, Math.random() * (o.buf === 'pink' ? 3.2 : 0.7), o.a + d + 0.03);
+  }
+  function toneLayer(t, dest, o) {
+    const osc = ctx.createOscillator();
+    osc.type = o.type || 'sine';
+    const d = vary(o.d, 0.15);
+    osc.frequency.setValueAtTime(vary(o.f0, 0.05), t);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(20, vary(o.f1, 0.05)), t + (o.sweep ?? o.a + d));
+    let node = osc;
+    if (o.lp) {
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = o.lp;
+      osc.connect(lp);
+      node = lp;
+    }
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0005, t);
+    g.gain.linearRampToValueAtTime(o.peak, t + o.a);
+    g.gain.exponentialRampToValueAtTime(0.0005, t + o.a + d);
+    node.connect(g).connect(dest);
+    osc.start(t);
+    osc.stop(t + o.a + d + 0.03);
+  }
+
+  function gong(t, dest, base, dur, peak) {
+    const ratios = [1, 1.48, 2.13, 2.97, 4.16];
+    const amps = [1, 0.55, 0.4, 0.28, 0.18];
+    ratios.forEach((r, i) => {
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.value = vary(base * r, 0.015);
+      const g = ctx.createGain();
+      const d = dur * (1 - i * 0.13);
+      g.gain.setValueAtTime(0.0005, t);
+      g.gain.linearRampToValueAtTime(peak * amps[i], t + 0.002);
+      g.gain.exponentialRampToValueAtTime(0.0005, t + d);
+      osc.connect(g).connect(dest);
+      osc.start(t);
+      osc.stop(t + d + 0.03);
+    });
+    noiseLayer(t, dest, { buf: 'white', type: 'bandpass', q: 1, f0: 2600, a: 0.001, d: 0.03, peak: 0.05 });
+    toneLayer(t, dest, { type: 'sine', f0: base / 2, f1: base / 2, a: 0.005, d: dur * 0.8, peak: 0.05 });
+    noiseLayer(t, dest, { buf: 'pink', type: 'bandpass', q: 2, f0: 3200, a: 0.03, d: 0.9, peak: 0.02 });
+  }
+
   function scheduleParkCrowd() {
     clearTimeout(crowdTimer);
     if (!ctx) return;
@@ -636,50 +707,114 @@ window.fightAudio = (() => {
       locationId = id;
       syncMix();
     },
-    playSwing(heavy = false) {
+    playCue(f0 = 440, f1 = 660, dur = 0.12) {
       if (!isActiveAudio()) return;
       const now = ctx.currentTime;
-      const src = ctx.createBufferSource();
-      src.buffer = whiteBuf;
-      const f = ctx.createBiquadFilter();
-      f.type = 'bandpass';
-      f.Q.value = 1.6;
-      f.frequency.setValueAtTime(heavy ? 540 : 760, now);
-      f.frequency.exponentialRampToValueAtTime(heavy ? 190 : 280, now + 0.1);
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.0005, now);
-      g.gain.linearRampToValueAtTime(0.14, now + 0.014);
-      g.gain.exponentialRampToValueAtTime(0.0005, now + 0.1);
-      src.connect(f).connect(g).connect(fxGain);
-      src.start(now, Math.random() * 0.5, 0.11);
+      const dest = fxPan() || fxGain;
+      toneLayer(now, dest, { type: 'triangle', f0, f1, a: 0.004, d: dur, sweep: dur, peak: 0.09 });
+      gong(now, dest, f0 * 0.5, dur * 2.2, 0.05 * GONG_LEVEL);
     },
-    playHit(heavy = false, blocked = false) {
+    playSwing(heavy = false, fighterId = null) {
       if (!isActiveAudio()) return;
       const now = ctx.currentTime;
-      const osc = ctx.createOscillator();
-      const og = ctx.createGain();
-      osc.type = blocked ? 'triangle' : 'sine';
-      osc.frequency.setValueAtTime(blocked ? 240 : heavy ? 135 : 165, now);
-      osc.frequency.exponentialRampToValueAtTime(blocked ? 95 : 44, now + (heavy ? 0.16 : 0.12));
-      og.gain.setValueAtTime(0.0005, now);
-      og.gain.linearRampToValueAtTime(blocked ? 0.058 : heavy ? 0.088 : 0.072, now + 0.006);
-      og.gain.exponentialRampToValueAtTime(0.0005, now + (heavy ? 0.17 : 0.13));
-      osc.connect(og).connect(fxGain);
-      osc.start(now);
-      osc.stop(now + 0.18);
-
-      const src = ctx.createBufferSource();
-      src.buffer = whiteBuf;
-      const f = ctx.createBiquadFilter();
-      f.type = 'bandpass';
-      f.frequency.value = blocked ? 520 : heavy ? 950 : 1350;
-      f.Q.value = 1.4;
-      const ng = ctx.createGain();
-      ng.gain.setValueAtTime(0.0005, now);
-      ng.gain.linearRampToValueAtTime(blocked ? 0.036 : heavy ? 0.058 : 0.045, now + 0.005);
-      ng.gain.exponentialRampToValueAtTime(0.0005, now + (blocked ? 0.055 : 0.085));
-      src.connect(f).connect(ng).connect(fxGain);
-      src.start(now, Math.random() * 0.4, 0.095);
+      const w = weightOf(fighterId);
+      const dest = fxPan() || fxGain;
+      const dur = heavy ? 0.14 : 0.1;
+      noiseLayer(now, dest, { buf: 'white', type: 'bandpass', q: 1.2, f0: (heavy ? 620 : 900) * (1.15 - 0.3 * w), f1: heavy ? 210 : 320, a: 0.008, d: dur, sweep: dur, peak: heavy ? 0.11 : 0.09 });
+      noiseLayer(now + 0.015, dest, { buf: 'pink', type: 'bandpass', q: 0.8, f0: 2400, f1: 900, a: 0.012, d: 0.09, sweep: 0.09, peak: 0.035 });
+    },
+    playHit(heavy = false, blocked = false, fighterId = null) {
+      if (!isActiveAudio()) return;
+      const now = ctx.currentTime;
+      const dest = fxPan() || fxGain;
+      if (blocked) {
+        noiseLayer(now, dest, { buf: 'white', type: 'bandpass', q: 1.1, f0: 750, a: 0.002, d: 0.045, peak: 0.07 * HIT_LEVEL });
+        toneLayer(now, dest, { type: 'triangle', f0: 320, f1: 140, a: 0.002, d: 0.08, sweep: 0.06, lp: 1200, peak: 0.05 * HIT_LEVEL });
+        toneLayer(now, dest, { type: 'sine', f0: 120, f1: 70, a: 0.002, d: 0.05, peak: 0.04 * HIT_LEVEL });
+        return;
+      }
+      noiseLayer(now, dest, { buf: 'white', type: 'bandpass', q: 0.7, f0: 3200, a: 0.001, d: heavy ? 0.022 : 0.018, peak: (heavy ? 0.055 : 0.05) * HIT_LEVEL });
+      toneLayer(now, dest, { type: 'sine', f0: heavy ? 150 : 190, f1: heavy ? 42 : 55, a: 0.003, d: heavy ? 0.16 : 0.12, sweep: heavy ? 0.14 : 0.09, peak: (heavy ? 0.10 : 0.09) * HIT_LEVEL });
+      if (heavy) toneLayer(now + 0.004, dest, { type: 'sine', f0: 95, f1: 38, a: 0.004, d: 0.22, sweep: 0.14, peak: 0.13 * HIT_LEVEL });
+      noiseLayer(now, dest, { buf: 'pink', type: 'lowpass', q: 0.7, f0: heavy ? 700 : 1400, a: 0.004, d: heavy ? 0.13 : 0.07, peak: (heavy ? 0.05 : 0.04) * HIT_LEVEL });
+    },
+    playDash(back = false, fighterId = null) {
+      if (!isActiveAudio()) return;
+      const now = ctx.currentTime;
+      const w = weightOf(fighterId);
+      const dest = fxPan() || fxGain;
+      if (back) {
+        noiseLayer(now, dest, { buf: 'pink', type: 'bandpass', q: 0.9, f0: 700 * (1.1 - 0.2 * w), f1: 1900, a: 0.02, d: 0.11, sweep: 0.11, peak: 0.055 });
+        return;
+      }
+      noiseLayer(now, dest, { buf: 'pink', type: 'bandpass', q: 0.9, f0: 500 * (1.1 - 0.2 * w), f1: 1600, a: 0.02, d: 0.16, sweep: 0.09, peak: 0.07 + 0.03 * w });
+      noiseLayer(now + 0.09, dest, { buf: 'pink', type: 'bandpass', q: 0.9, f0: 1600, f1: 700, a: 0.01, d: 0.07, sweep: 0.07, peak: 0.04 });
+      noiseLayer(now, dest, { buf: 'white', type: 'lowpass', q: 0.8, f0: 1200, a: 0.002, d: 0.03, peak: 0.03 });
+    },
+    playLanding(fighterId = null, intensity = 1) {
+      if (!isActiveAudio()) return;
+      const now = ctx.currentTime;
+      const w = weightOf(fighterId);
+      const dest = fxPan() || fxGain;
+      toneLayer(now, dest, { type: 'sine', f0: 150 - 60 * w, f1: 40, a: 0.002, d: 0.09 + 0.06 * w, sweep: 0.07, peak: (0.06 + 0.08 * w) * intensity });
+      noiseLayer(now, dest, { buf: 'white', type: 'bandpass', q: 0.9, f0: 900 - 300 * w, a: 0.001, d: 0.04, peak: (0.03 + 0.03 * w) * intensity });
+      noiseLayer(now, dest, { buf: 'pink', type: 'lowpass', q: 0.7, f0: 500, a: 0.004, d: 0.12, peak: 0.025 * w * intensity });
+    },
+    playBodySlam(fighterId = null) {
+      if (!isActiveAudio()) return;
+      const now = ctx.currentTime;
+      const w = weightOf(fighterId);
+      const dest = fxPan(0.15) || fxGain;
+      toneLayer(now, dest, { type: 'sine', f0: 120 - 25 * w, f1: 30, a: 0.003, d: 0.32, sweep: 0.2, peak: 0.18 * SLAM_LEVEL });
+      toneLayer(now, dest, { type: 'triangle', f0: 200, f1: 60, a: 0.003, d: 0.18, sweep: 0.12, lp: 800, peak: 0.09 * SLAM_LEVEL });
+      noiseLayer(now, dest, { buf: 'white', type: 'bandpass', q: 0.7, f0: 450, a: 0.002, d: 0.09, peak: 0.10 * SLAM_LEVEL });
+      noiseLayer(now + 0.015, dest, { buf: 'pink', type: 'lowpass', q: 0.7, f0: 1400, a: 0.015, d: 0.35, peak: 0.05 * (0.6 + 0.4 * w) * SLAM_LEVEL });
+    },
+    playBodyBounce(fighterId = null) {
+      if (!isActiveAudio()) return;
+      const now = ctx.currentTime;
+      const dest = fxPan() || fxGain;
+      toneLayer(now, dest, { type: 'sine', f0: 130, f1: 48, a: 0.002, d: 0.12, sweep: 0.09, peak: 0.08 * SLAM_LEVEL });
+      noiseLayer(now, dest, { buf: 'pink', type: 'lowpass', q: 0.7, f0: 600, a: 0.003, d: 0.07, peak: 0.045 * SLAM_LEVEL });
+      noiseLayer(now + 0.02, dest, { buf: 'white', type: 'bandpass', q: 0.6, f0: 1800, a: 0.005, d: 0.09, peak: 0.015 * SLAM_LEVEL });
+    },
+    playCountdownDrum(step = 0) {
+      if (!isActiveAudio()) return;
+      const now = ctx.currentTime;
+      const dest = fxPan(0.1) || fxGain;
+      const f0 = [150, 175, 205][step] ?? 150;
+      toneLayer(now, dest, { type: 'sine', f0, f1: f0 * 0.4, a: 0.002, d: 0.14, sweep: 0.09, peak: 0.09 + 0.015 * step });
+      noiseLayer(now, dest, { buf: 'white', type: 'bandpass', q: 1, f0: 1100, a: 0.001, d: 0.035, peak: 0.04 });
+      noiseLayer(now, dest, { buf: 'pink', type: 'lowpass', q: 0.7, f0: 350, a: 0.003, d: 0.11, peak: 0.03 });
+    },
+    playFightGong() {
+      if (!isActiveAudio()) return;
+      gong(ctx.currentTime, fxPan(0.1) || fxGain, 140, 1.1, 0.16 * GONG_LEVEL);
+    },
+    playVictoryGong() {
+      if (!isActiveAudio()) return;
+      const now = ctx.currentTime;
+      const dest = fxPan(0.1) || fxGain;
+      gong(now, dest, 165, 1.6, 0.18 * GONG_LEVEL);
+      gong(now + 0.18, dest, 165, 1.2, 0.108 * GONG_LEVEL);
+    },
+    playDrawDrum() {
+      if (!isActiveAudio()) return;
+      const now = ctx.currentTime;
+      const dest = fxPan(0.1) || fxGain;
+      toneLayer(now, dest, { type: 'sine', f0: 100, f1: 55, a: 0.002, d: 0.16, sweep: 0.12, peak: 0.10 });
+      noiseLayer(now, dest, { buf: 'pink', type: 'lowpass', q: 0.7, f0: 400, a: 0.003, d: 0.1, peak: 0.05 });
+    },
+    playUiDrum(accent = false) {
+      if (!isActiveAudio()) return;
+      const now = ctx.currentTime;
+      const dest = fxPan(0.1) || fxGain;
+      toneLayer(now, dest, { type: 'sine', f0: 130, f1: 65, a: 0.002, d: 0.09, sweep: 0.07, peak: accent ? 0.075 : 0.05 });
+      noiseLayer(now, dest, { buf: 'white', type: 'bandpass', q: 1, f0: 1100, a: 0.001, d: 0.03, peak: 0.025 });
+    },
+    setAmbient(active) {
+      ambientActive = Boolean(active);
+      syncMix();
     },
     playChase() {
       if (!isActiveAudio()) return;
@@ -690,56 +825,32 @@ window.fightAudio = (() => {
         crowdBoost.gain.linearRampToValueAtTime(0.165, now + 0.2);
         crowdBoost.gain.exponentialRampToValueAtTime(0.095, now + 1.3);
       }
-      const osc = ctx.createOscillator();
-      const g = ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(780, now);
-      osc.frequency.exponentialRampToValueAtTime(510, now + 0.28);
-      g.gain.setValueAtTime(0.0005, now);
-      g.gain.linearRampToValueAtTime(0.050, now + 0.022);
-      g.gain.exponentialRampToValueAtTime(0.0005, now + 0.28);
-      osc.connect(g).connect(fxGain);
-      osc.start(now);
-      osc.stop(now + 0.29);
-    },
-    playCue(freq = 520, end = 780, dur = 0.13) {
-      if (!isActiveAudio()) return;
-      const now = ctx.currentTime;
-      const osc = ctx.createOscillator();
-      const g = ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(freq, now);
-      osc.frequency.exponentialRampToValueAtTime(end, now + dur);
-      g.gain.setValueAtTime(0.0005, now);
-      g.gain.linearRampToValueAtTime(0.062, now + 0.015);
-      g.gain.exponentialRampToValueAtTime(0.0005, now + dur);
-      osc.connect(g).connect(fxGain);
-      osc.start(now);
-      osc.stop(now + dur + 0.01);
-    },
-    setAmbient(active) {
-      ambientActive = Boolean(active);
-      syncMix();
+      const dest = fxPan() || fxGain;
+      toneLayer(now, dest, { type: 'triangle', f0: 520, f1: 310, a: 0.004, d: 0.18, sweep: 0.12, lp: 1400, peak: 0.06 });
+      noiseLayer(now, dest, { buf: 'white', type: 'bandpass', q: 1.1, f0: 900, f1: 420, a: 0.006, d: 0.08, sweep: 0.08, peak: 0.045 });
+      noiseLayer(now + 0.11, dest, { buf: 'pink', type: 'bandpass', q: 0.9, f0: 700, a: 0.004, d: 0.05, peak: 0.03 });
+      noiseLayer(now + 0.22, dest, { buf: 'pink', type: 'bandpass', q: 0.9, f0: 640, a: 0.004, d: 0.05, peak: 0.028 });
     },
     playCrowdOutcome(won, draw = false) {
-      if (!isActiveAudio() || !ambientActive || locationId !== 'park') return;
+      if (!isActiveAudio()) return;
       const now = ctx.currentTime;
+      const dest = fxGain;
       if (won) {
         // 5 joyful rising formant voices ("охи-ахи / ура!")
         for (let i = 0; i < 5; i++) {
           const base = 210 + i * 12 + Math.random() * 14;
-          spawnFormantVoice(now + i * 0.055, parkGain, 0.95, base, base * 1.48, 520, 920, 980, 1520, 0.095, i % 2 ? 'triangle' : 'sawtooth');
+          spawnFormantVoice(now + i * 0.055, dest, 0.95, base, base * 1.48, 520, 920, 980, 1520, 0.095, i % 2 ? 'triangle' : 'sawtooth');
         }
         // 9 staggered warm claps
         for (let i = 0; i < 9; i++) {
-          triggerClap(now + i * 0.11 + Math.random() * 0.05, parkGain, 0.055 * (1 - i * 0.04));
+          triggerClap(now + i * 0.11 + Math.random() * 0.05, dest, 0.055 * (1 - i * 0.04));
         }
       } else {
         // 5 disappointed falling formant sighs ("оооу / эхх")
         const dur = draw ? 0.9 : 1.25;
         for (let i = 0; i < 5; i++) {
           const base = 245 + i * 8 + Math.random() * 12;
-          spawnFormantVoice(now + i * 0.05, parkGain, dur, base, 140 + Math.random() * 28, 720, 350, 1200, 620, 0.088, i % 2 ? 'triangle' : 'sawtooth');
+          spawnFormantVoice(now + i * 0.05, dest, dur, base, 140 + Math.random() * 28, 720, 350, 1200, 620, 0.088, i % 2 ? 'triangle' : 'sawtooth');
         }
         // crowd exhale from pinkBuf, filter 580
         const src = ctx.createBufferSource();
@@ -750,7 +861,7 @@ window.fightAudio = (() => {
         g.gain.setValueAtTime(0.0005, now);
         g.gain.linearRampToValueAtTime(0.095, now + 0.32);
         g.gain.exponentialRampToValueAtTime(0.0005, now + 1.55);
-        src.connect(f).connect(g).connect(parkGain);
+        src.connect(f).connect(g).connect(dest);
         src.start(now, Math.random() * 2, 1.58);
       }
     },

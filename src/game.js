@@ -90,11 +90,12 @@ const keys = new Set();
 const pointers = new Map();
 const limbKeys = {KeyA:'lp', KeyS:'rp', KeyZ:'lk', KeyX:'rk'};
 const AIR_KICK = 650;
-const damage = {200:57, 220:117, 230:91, 250:53, 260:100, 270:90, [AIR_KICK]:80};
+const damage = {200:57, 220:117, 230:91, 240:125, 245:90, 250:53, 260:100, 270:90, [AIR_KICK]:80};
 const ROSTER = {
   flint: {
     name:'Патлач', genitive:'Патлача', maxHp:1000, speed:6, blockSpeed:3.7, jump:-14.8,
     thumb:'assets/characters/flint/flint-9000-2.png', rebound:false, cpu:'rushdown', cpuActions:[200,220,250,260],
+    hitReactions:{heavy:5002, lowBlock:151},
     body:{ halfW:78, standH:405, crouchH:255, push:72 },
   },
   brick: {
@@ -111,6 +112,7 @@ const ROSTER = {
   maslo: {
     name:'Маслач', genitive:'Маслача', maxHp:1000, speed:6, blockSpeed:3.7, jump:-13.8,
     thumb:'assets/characters/maslo/maslo-9000-2.png', rebound:false, cpu:'brawler', cpuActions:[200,220,250,260],
+    hitReactions:{heavy:5002, lowBlock:151},
     body:{ halfW:70, standH:440, crouchH:280, push:66 },
   },
 };
@@ -207,10 +209,9 @@ const LOCATIONS = {
     world: { minX:0, minY:0, maxX:1280, maxY:720 },
     bounds:[85, 1195],
     hasChase:false,
-    drawAmbient() {},
+    drawAmbient: drawArenaGirl,
     layers:[
       {key:'arena-0-0', x:0, y:0},
-      {key:'arena-girl', x:175, y:520},
     ],
     particles:['#dcebff30', '#fff6d830'],
   },
@@ -276,7 +277,7 @@ function updateCamera(instant = false) {
   const rawZoom = 1.0 + zoomT * (maxZoom - 1.0);
   const minJumpY = Math.min(a.y, b.y);
   const jumpRelief = Math.min(0.08, Math.max(0, -minJumpY / 160) * 0.08);
-  const targetZoom = Math.max(1.0, rawZoom - jumpRelief);
+  const targetZoom = arenaSign() ? 1 : Math.max(1.0, rawZoom - jumpRelief);
   cam.zoom += (targetZoom - cam.zoom) * (instant ? 1 : 0.09);
 
   const viewW = 1280 / cam.zoom;
@@ -768,11 +769,12 @@ function localInputState() {
 function resolveAttackFromState(f, limb, inp) {
   const forward = (inp.h || 0) === f.facing;
   if (limb === 'lp') return forward ? 230 : 200;
-  if (limb === 'rp') return 220;
+  if (limb === 'rp') return (f.name === 'flint' && inp.d && !f.y) ? 240 : 220;
   if (limb === 'lk') return 250;
   if (limb === 'rk') {
     const jumping = f.y < 0 || f.vy < 0 || (inp.u && !inp.d);
     if (f.name === 'flint' && jumping) return AIR_KICK;
+    if (f.name === 'flint' && inp.d && !f.y) return 245;
     return inp.d ? 250 : 260;
   }
   return 200;
@@ -810,9 +812,9 @@ function attack(f, action) {
   f.block = false;
   f.crouch = false;
   move(f, resolved);
-  const heavy = resolved === 220 || resolved === 230 || resolved === 260 || resolved === 270;
-  audio.playSwing(heavy);
-  if (isOnlineHost()) netEvents.push({ e:'swing', heavy });
+  const heavy = resolved === 220 || resolved === 230 || resolved === 240 || resolved === 245 || resolved === 260 || resolved === 270;
+  audio.playSwing(heavy, f.name);
+  if (isOnlineHost()) netEvents.push({ e:'swing', heavy, fighter: f.name });
 }
 
 function inputFromState(f, inp) {
@@ -961,7 +963,9 @@ function advance(f, enemy, cpu) {
   f.rebound = Math.max(0, f.rebound-1);
   if (!f.attack && !f.dash) f.facing = enemy.x >= f.x ? 1 : -1;
   if (f.y || f.vy) {
+    const wasAir = f.y < 0; const prevVy = f.vy;
     f.y = Math.min(0, f.y + f.vy);
+    if (wasAir && f.y === 0) audio.playLanding(f.name, Math.min(1.25, Math.max(0.45, Math.abs(prevVy) / 14)));
     f.vy = f.y ? f.vy + .62 : 0;
     if (!f.y && f.airKickAt !== null) {
       f.airKickAt = null;
@@ -999,6 +1003,7 @@ function advance(f, enemy, cpu) {
     }
     const duration = framesFor(f.name,f.attack).reduce((sum,frame)=>sum+Math.max(1,frame.time),0);
     if (f.attack === 230 && f.time < LUNGE_FRAMES) f.x += f.facing * LUNGE_STEP;
+    if (f.attack === 240 && f.time >= 6 && f.time < 13) f.x += f.facing * 3.5;
     if (f.attack === AIR_KICK) {
       const direction = (mode === 'online' && f === fighters[1])
         ? (remoteInput.h || 0)
@@ -1093,7 +1098,7 @@ function strike(f, victim, box, action) {
   const hb = hurtBox(victim);
   if (box.right < hb.left || box.left > hb.right ||
       box.bottom < hb.top || box.top > hb.bottom) return;
-  const guardHeight = action === AIR_KICK ? !victim.crouch : action !== 250 || victim.crouch;
+  const guardHeight = action === AIR_KICK ? !victim.crouch : (action !== 250 && action !== 245) || victim.crouch;
   const blocked = victim.block && !victim.attack && !victim.y && guardHeight;
   const hitDamage = ROSTER[f.name].damage?.[action] ?? damage[action];
   victim.hp = Math.max(0,victim.hp-(blocked ? 4 : hitDamage));
@@ -1103,14 +1108,13 @@ function strike(f, victim, box, action) {
   victim.landingLag = 0;
   victim.dash = null;
   if (blocked && ROSTER[victim.name].rebound) victim.rebound = 38;
-  if (victim.name === 'flint') {
-    const reaction = hitDamage >= 90 ? 5002 : 5000;
-    move(victim, blocked ? (victim.crouch ? 151 : 150) : reaction);
-    // Consecutive hits can retrigger the same pose before recovery ends.
-    victim.time = 0;
-  } else {
-    move(victim, blocked ? 150 : 5000);
-  }
+  const reactions = ROSTER[victim.name].hitReactions;
+  const reaction = blocked
+    ? (victim.crouch && reactions?.lowBlock) || 150
+    : (hitDamage >= 90 && reactions?.heavy) || 5000;
+  move(victim, reaction);
+  // Restart animated reactions even on consecutive hits in the same pose.
+  if (reactions) victim.time = 0;
   f.connected = true;
   if (f.cpu && f.ai) f.ai.hit = !blocked;
   if (victim.cpu && victim.ai) victim.ai.blocked = blocked;
@@ -1120,6 +1124,16 @@ function strike(f, victim, box, action) {
     f.knock = -f.facing * (blocked ? 3.5 : 4.5);
   }
 
+  if (!blocked && action === 240 && victim.hp > 0) {
+    victim.vy = -8.6;
+    victim.y = Math.min(victim.y, -2);
+    victim.knock = f.facing * 7.5;
+  }
+  if (!blocked && action === 245 && victim.hp > 0) {
+    victim.vy = -5.2;
+    victim.y = Math.min(victim.y, -2);
+    victim.knock = f.facing * 5;
+  }
   if (!blocked) {
     victim.series = 0;
     f.series = ticks-f.lastHit <= 120 ? f.series+1 : 1;
@@ -1136,8 +1150,8 @@ function strike(f, victim, box, action) {
   const hitX = (Math.max(box.left, hb.left) + Math.min(box.right, hb.right)) / 2;
   const hitY = (Math.max(box.top, hb.top) + Math.min(box.bottom, hb.bottom)) / 2;
   sparks.push({x:hitX,y:hitY,age:0,blocked});
-  audio.playHit(hitDamage >= 90, blocked);
-  if (isOnlineHost()) netEvents.push({ e:'hit', x:Math.round(hitX), y:Math.round(hitY), heavy:hitDamage >= 90, blocked });
+  audio.playHit(hitDamage >= 90, blocked, victim.name);
+  if (isOnlineHost()) netEvents.push({ e:'hit', x:Math.round(hitX), y:Math.round(hitY), heavy:hitDamage >= 90, blocked, fighter: victim.name });
   hitstop = !victim.hp ? 9 : blocked ? 4 : (hitDamage >= 90 ? 7 : 4);
 }
 
@@ -1266,7 +1280,7 @@ function finishMatch(a, b, draw, leftWon) {
     online.sendNet({ k:'end', ticks, draw, leftWon, leftHp:a.hp, rightHp:b.hp });
   }
   if (draw) {
-    audio.playCue(360, 300, 0.22);
+    audio.playDrawDrum();
   }
 
   if (mode === 'tournament') {
@@ -1334,15 +1348,17 @@ function updateKo() {
         loser.vy = -3.4;
         ko.vx *= .45;
         move(loser, 5150);
-        audio.playHit(false, true);
-        if (isOnlineHost()) netEvents.push({ e:'koBounce' });
+        audio.playBodyBounce(loser.name);
+        if (isOnlineHost()) netEvents.push({ e:'koBounce', fighter: loser.name });
       } else {
         loser.vy = 0;
         ko.vx = 0;
         ko.landed = true;
         move(winner, 180);
-        audio.playCue(leftWon ? 620 : 280, leftWon ? 880 : 160, 0.22);
-        if (isOnlineHost()) netEvents.push({ e:'koLand', leftWon });
+        audio.playBodySlam(loser.name);
+        const localWon = mode !== 'online' ? leftWon : (online?.isHost?.() ? leftWon : !leftWon);
+        if (localWon) audio.playVictoryGong(); else audio.playDrawDrum();
+        if (isOnlineHost()) netEvents.push({ e:'koLand', leftWon, fighter: loser.name });
       }
     }
     loser.time++;
@@ -1350,6 +1366,8 @@ function updateKo() {
     return;
   }
 
+  // Continue multi-frame knockdowns after the bounce has settled.
+  if (animations[loser.name][5150]?.length > 1) loser.time++;
   ko.layTicks++;
   updateCamera();
   if (ko.layTicks >= 120) {
@@ -1497,8 +1515,7 @@ function drawSprite(key, x,y,scale=1,face=1,flip='',rotation=0) {
   if (!data) return;
   ctx.save();
   ctx.translate(x,y);
-  ctx.scale(scale*face*(flip.includes('H')?-1:1),scale*(flip.includes('V')?-1:1));
-  if (rotation) ctx.rotate(rotation);
+  transformSprite(scale, face, flip, rotation);
   const sx = data.scaleX ?? data.scale ?? 1;
   const sy = data.scaleY ?? data.scale ?? 1;
   const image = key.startsWith('flint-0-') ? window.fightArt.flintSheet(key) : data.image;
@@ -1506,8 +1523,64 @@ function drawSprite(key, x,y,scale=1,face=1,flip='',rotation=0) {
   ctx.restore();
 }
 
+function transformSprite(scale, facing, flip = '', rotation = 0) {
+  ctx.scale(scale * facing * (flip.includes('H') ? -1 : 1), scale * (flip.includes('V') ? -1 : 1));
+  if (rotation) ctx.rotate(rotation);
+}
+
 function drawFighter(f) {
+  const frame = fighterFrame(f);
+  if (frame.key === 'urban-stance') return drawUrbanStance(f, frame);
+  if (f.name === 'urban' && f.action >= 120 && f.action <= 151 && frame.key.startsWith('urban-0-9')) {
+    return drawUrbanGuard(f, frame);
+  }
+  if (f.name === 'flint' && frame.sx != null) return drawFlintFrame(f, frame);
+
+  const shake = hitstop > 0 && f.stun ? Math.sin(hitstop * 2.4) * 5 * bodyScale : 0;
+  let lift = f.y;
+  if (frame.key === 'urban-jump' && !frame.sx) {
+    lift = Math.min(lift, (frame.footY - (frame.sy ? 604 : 628)) * artScale * frame.scale);
+  }
+  ctx.save();
+  ctx.translate(f.x + shake, currentGround() + lift);
+  ctx.scale(1, ROSTER[f.name].heightScale ?? 1);
+  if (frame.sx != null) {
+    positionAtlasFrame(frame, f.facing, frame.scale);
+    drawAtlasCell(sprites[frame.key].image, frame);
+  } else {
+    drawSprite(frame.key, frame.x*f.facing*artScale, frame.y*artScale, artScale, f.facing, frame.flip, frame.rotation);
+  }
+  ctx.restore();
+}
+
+function positionAtlasFrame(frame, facing, scale, footY = frame.footY) {
+  ctx.translate((frame.x ?? 0) * facing * artScale, (frame.y ?? 0) * artScale);
+  transformSprite(artScale * scale, facing, frame.flip, frame.rotation);
+  ctx.translate(-frame.centerX, -footY);
+  if (frame.outline) ctx.clip(frame.outline);
+}
+
+function drawAtlasCell(image, frame, width = frame.width, height = frame.height) {
+  ctx.drawImage(image, frame.sx, frame.sy ?? 0, width, height, 0, 0, width, height);
+}
+
+const IDLE_TRANSITIONS = {11:12, 131:12, 151:12, 121:122, 150:122, 50:44};
+const CROUCH_ACTIONS = [11, 131, 151];
+
+function fighterFrame(f) {
   let frame=frameAt(framesFor(f.name,f.action),f.time,!f.attack && !f.stun);
+  if (f.name === 'maslo' && !f.attack && !f.stun) {
+    const poses = animations.maslo;
+    if (f.action === 5150 && f.previousAction !== 5030) {
+      frame = frameAt(poses.timeout, f.time, false);
+    } else if (f.action === 0 && f.vy < 0) frame = poses[44][0];
+    else if (f.action === 0 && f.time <= 6) {
+      const exit = IDLE_TRANSITIONS[f.previousAction];
+      if (exit) frame = frameAt(poses[exit], Math.max(0, f.time - 1), false);
+    } else if ((f.action === 11 || f.action === 131) && CROUCH_ACTIONS.includes(f.previousAction)) {
+      frame = poses[f.action].at(-1);
+    } else if (f.action === 121 && f.previousAction === 150) frame = poses[121].at(-1);
+  }
   // Visual transitions only. Input, collisions and jump physics stay immediate.
   if (f.name === 'flint' && !f.attack && !f.stun) {
     if (f.action === 5030 && f.time === 0) {
@@ -1515,7 +1588,7 @@ function drawFighter(f) {
       frame = animations.flint[5002][0];
     } else if (f.action === 0 && f.vy < 0) frame = animations.flint[40][0];
     else if (f.action === 0 && f.time < 10) {
-      const exit = {11:12, 131:12, 151:12, 121:122, 150:122, 50:44, [AIR_KICK]:44}[f.previousAction];
+      const exit = f.previousAction === AIR_KICK ? 44 : IDLE_TRANSITIONS[f.previousAction];
       if (exit && f.time <= (exit === 44 ? 9 : exit === 12 ? 7 : 4)) {
         frame = frameAt(animations.flint[exit], f.time - 1, false);
       }
@@ -1537,159 +1610,134 @@ function drawFighter(f) {
     const grounded = f.action === 0 || f.action === 20 || f.action === 21;
     if (grounded && f.previousAction === 50 && f.time <= 5) frame = animations.urban[44][0];
   }
+  return frame;
+}
+
+function drawFlintFrame(f, frame) {
   const striking = frame.key === 'flint-punch' || frame.key === 'flint-kick';
-  if (f.name === 'flint' && frame.sx != null) {
-    const walking = frame.key === 'flint-step';
-    const width = frame.width ?? (striking ? 887 : walking ? 512 : 724);
-    const height = frame.height ?? (striking ? 443 : width);
-    const scale = artScale * (frame.scale ?? (striking ? 1.10 : walking ? .97 : .67));
-    ctx.save();
-    ctx.filter = 'contrast(94%) saturate(88%) brightness(104%)';
-    // Keep the hips on the flight arc as the legs fold up. Release the
-    // extra height as the back approaches the floor, even on an aerial KO.
-    const tuck = frame === animations.flint[5030][1] ? Math.min(160, -f.y * 1.8) : 0;
-    ctx.translate(f.x, currentGround() + f.y - tuck * scale);
-    ctx.scale(scale * f.facing, scale);
-    ctx.translate(-frame.centerX, -(frame.footY ?? 710));
-    if (frame.drop != null) window.fightArt.drawFlintVictory(ctx, frame);
-    else {
-      const sheet = window.fightArt.flintSheet(frame.key);
-      if (frame.head) {
-        const {scale:zoom, x, y, body, outline} = frame.head;
-        // Leave room above the cell for the ponytail on takeoff.
-        ctx.save();
-        ctx.clip(body);
-        ctx.drawImage(sheet, frame.sx, frame.sy, width, height, 0, 0, width, height);
-        ctx.restore();
-        ctx.translate(x, y);
-        ctx.scale(zoom, zoom);
-        ctx.translate(-x, -y);
-        ctx.clip(outline);
-      }
-      ctx.drawImage(sheet, frame.sx, frame.sy ?? 0, width, height, 0, 0, width, height);
-    }
-    if (frame.smirk) {
-      ctx.fillStyle = '#71361b';
-      ctx.fill(new Path2D('M396 121 Q402 126 415 126 Q396 131 396 121'));
-    }
-    ctx.restore();
-    return;
-  }
-  if (frame.key === "urban-jump") {
-    const scale = artScale * frame.scale;
-    const lift = frame.sx ? f.y : Math.min(f.y, (frame.footY - (frame.sy ? 604 : 628)) * scale);
-    ctx.save();
-    ctx.translate(f.x, currentGround() + lift);
-    ctx.scale(scale * f.facing, scale);
-    ctx.drawImage(sprites[frame.key].image, frame.sx, frame.sy, frame.width, frame.height, -frame.centerX, -frame.footY, frame.width, frame.height);
-    ctx.restore();
-    return;
-  }
-  if (frame.key === 'urban-step') {
-    const scale = artScale * .78;
-    ctx.save();
-    ctx.translate(f.x, currentGround() + f.y);
-    ctx.scale(scale * f.facing, scale);
-    ctx.drawImage(sprites[frame.key].image, frame.sx, frame.sy, 627, 627, -290, -frame.footY, 627, 627);
-    ctx.restore();
-    return;
-  }
-  if (frame.key === 'urban-stance') {
-    const scale = artScale * .81;
-    ctx.save();
-    ctx.translate(f.x, currentGround() + f.y);
-    ctx.scale(f.facing * scale, scale);
-    ctx.translate(frame.eyeX - frame.footX - 185, frame.eyeY - frame.footY);
-    // Keep the entire jaw and hairline together as the shoulders move.
-    const sheet = sprites[frame.key].image;
-    const head = new Path2D('M-95 -100 H60 V10 L38 22 Q34 69 -8 67 Q-70 61 -78 19 L-78 3 L-78 -17 L-95 -30 Z');
-    const body = new Path2D();
-    body.rect(-627, -627, 1254, 1254);
-    body.addPath(head);
-    ctx.save();
-    ctx.clip(body, 'evenodd');
-    // Trim the old nape above the collar, which drops on the inhale.
-    const collarY = frame.sy && !frame.sx ? 26 : 2;
-    ctx.beginPath();
-    ctx.moveTo(-627, collarY);
-    ctx.lineTo(-80, collarY);
-    ctx.lineTo(-78, -18);
-    ctx.lineTo(627, -18);
-    ctx.lineTo(627, 627);
-    ctx.lineTo(-627, 627);
-    ctx.clip();
-    ctx.drawImage(sheet, frame.sx, frame.sy, 627, 627, -frame.eyeX, -frame.eyeY, 627, 627);
-    ctx.restore();
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(-72, 32, 104, 42);
-    ctx.clip();
-    ctx.strokeStyle = '#532e23';
-    ctx.lineWidth = 3;
-    ctx.stroke(head);
-    ctx.restore();
-    ctx.clip(head);
-    ctx.drawImage(sheet, 0, 0, 627, 627, -369, -98, 627, 627);
-    ctx.scale(1.53, 1.53);
-    ctx.beginPath();
-    ctx.moveTo(-26, -6);
-    ctx.lineTo(-16, -29);
-    ctx.lineTo(17, -25);
-    ctx.lineTo(24, -4);
-    ctx.lineTo(21, 21);
-    ctx.lineTo(13, 36);
-    ctx.lineTo(-7, 37);
-    ctx.lineTo(-25, 21);
-    ctx.closePath();
-    ctx.clip();
-    ctx.drawImage(sprites['urban-9000-2'].image, -56, -56);
-    if (!reducedMotion.matches) {
-      f.nextBlink ??= ticks + 140 + Math.floor(Math.random() * 200);
-      const age = ticks - f.nextBlink;
-      if (age >= 9) {
-        f.nextBlink = ticks + 160 + Math.floor(Math.random() * 240);
-      } else if (age >= 0) {
-        const closed = Math.min(1, (age + 1) / 3, (9 - age) / 3);
-        for (const [x, y, width] of [[-6, -2, 12], [16, -2, 7]]) {
-          ctx.fillStyle = '#d78e6a';
-          ctx.fillRect(x, y, width, closed * 5);
-          ctx.beginPath();
-          ctx.moveTo(x, y + closed * 4);
-          ctx.quadraticCurveTo(x + width / 2, y + closed * 6, x + width, y + closed * 4);
-          ctx.strokeStyle = '#4b251d';
-          ctx.lineWidth = 1.4;
-          ctx.stroke();
-        }
-      }
-    }
-    ctx.restore();
-    return;
-  }
-  if (f.name === 'urban' && f.action >= 120 && f.action <= 151 && frame.key.startsWith('urban-0-9')) {
-    // Join inside the shorts, keeping the moving hand in front of the fixed legs.
-    const upper = sprites[frame.key];
-    ctx.save();
-    ctx.translate(f.x, currentGround() + f.y);
-    ctx.scale(f.facing * artScale, artScale);
-    ctx.translate(-184, -484);
-    const turned = frame.key === 'urban-0-9';
-    ctx.save();
-    ctx.clip(new Path2D('M-20 255 H68 V290 H145 V267 H248 V255 H410 V500 H-20 Z'));
-    ctx.drawImage(sprites['urban-guard-base'].image, -8, 9, 390, 485);
-    ctx.restore();
-    // Overlap inside the fabric, following the folds around the wrist.
-    ctx.clip(new Path2D(turned
-      ? 'M-10 0 H400 V261 H268 L266 272 H235 L160 297 H66 L51 259 L56 240 L45 229 H-10 Z'
-      : 'M-10 0 H400 V261 H268 L266 274 H230 L140 295 V311 H72 V296 L48 265 H-10 Z'));
-    ctx.drawImage(upper.image, 184 - upper.x, 484 - upper.y);
-    ctx.restore();
-    return;
-  }
-  const shake = hitstop > 0 && f.stun ? Math.sin(hitstop * 2.4) * 5 * bodyScale : 0;
+  const walking = frame.key === 'flint-step';
+  const width = frame.width ?? (striking ? 887 : walking ? 512 : 724);
+  const height = frame.height ?? (striking ? 443 : width);
+  const scale = frame.scale ?? (striking ? 1.10 : walking ? .97 : .67);
   ctx.save();
-  ctx.translate(f.x+shake,currentGround()+f.y);
-  ctx.scale(1,ROSTER[f.name].heightScale ?? 1);
-  drawSprite(frame.key,frame.x*f.facing*artScale,frame.y*artScale,artScale,f.facing,frame.flip,frame.rotation);
+  ctx.filter = 'contrast(94%) saturate(88%) brightness(104%)';
+  // Keep the hips on the flight arc as the legs fold up. Release the
+  // extra height as the back approaches the floor, even on an aerial KO.
+  const tuck = frame === animations.flint[5030][1] ? Math.min(160, -f.y * 1.8) : 0;
+  ctx.translate(f.x, currentGround() + f.y - tuck * artScale * scale);
+  positionAtlasFrame(frame, f.facing, scale, frame.footY ?? 710);
+  if (frame.drop != null) window.fightArt.drawFlintVictory(ctx, frame);
+  else {
+    const sheet = window.fightArt.flintSheet(frame.key);
+    if (frame.head) {
+      const {scale:zoom, x, y, body, outline} = frame.head;
+      // Leave room above the cell for the ponytail on takeoff.
+      ctx.save();
+      ctx.clip(body);
+      drawAtlasCell(sheet, frame, width, height);
+      ctx.restore();
+      ctx.translate(x, y);
+      ctx.scale(zoom, zoom);
+      ctx.translate(-x, -y);
+      ctx.clip(outline);
+    }
+    drawAtlasCell(sheet, frame, width, height);
+  }
+  if (frame.smirk) {
+    ctx.fillStyle = '#71361b';
+    ctx.fill(new Path2D('M396 121 Q402 126 415 126 Q396 131 396 121'));
+  }
+  ctx.restore();
+}
+
+function drawUrbanStance(f, frame) {
+  const scale = artScale * .81;
+  ctx.save();
+  ctx.translate(f.x, currentGround() + f.y);
+  ctx.scale(f.facing * scale, scale);
+  ctx.translate(frame.eyeX - frame.footX - 185, frame.eyeY - frame.footY);
+  // Keep the entire jaw and hairline together as the shoulders move.
+  const sheet = sprites[frame.key].image;
+  const head = new Path2D('M-95 -100 H60 V10 L38 22 Q34 69 -8 67 Q-70 61 -78 19 L-78 3 L-78 -17 L-95 -30 Z');
+  const body = new Path2D();
+  body.rect(-627, -627, 1254, 1254);
+  body.addPath(head);
+  ctx.save();
+  ctx.clip(body, 'evenodd');
+  // Trim the old nape above the collar, which drops on the inhale.
+  const collarY = frame.sy && !frame.sx ? 26 : 2;
+  ctx.beginPath();
+  ctx.moveTo(-627, collarY);
+  ctx.lineTo(-80, collarY);
+  ctx.lineTo(-78, -18);
+  ctx.lineTo(627, -18);
+  ctx.lineTo(627, 627);
+  ctx.lineTo(-627, 627);
+  ctx.clip();
+  ctx.drawImage(sheet, frame.sx, frame.sy, 627, 627, -frame.eyeX, -frame.eyeY, 627, 627);
+  ctx.restore();
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(-72, 32, 104, 42);
+  ctx.clip();
+  ctx.strokeStyle = '#532e23';
+  ctx.lineWidth = 3;
+  ctx.stroke(head);
+  ctx.restore();
+  ctx.clip(head);
+  ctx.drawImage(sheet, 0, 0, 627, 627, -369, -98, 627, 627);
+  ctx.scale(1.53, 1.53);
+  ctx.beginPath();
+  ctx.moveTo(-26, -6);
+  ctx.lineTo(-16, -29);
+  ctx.lineTo(17, -25);
+  ctx.lineTo(24, -4);
+  ctx.lineTo(21, 21);
+  ctx.lineTo(13, 36);
+  ctx.lineTo(-7, 37);
+  ctx.lineTo(-25, 21);
+  ctx.closePath();
+  ctx.clip();
+  ctx.drawImage(sprites['urban-9000-2'].image, -56, -56);
+  if (!reducedMotion.matches) {
+    f.nextBlink ??= ticks + 140 + Math.floor(Math.random() * 200);
+    const age = ticks - f.nextBlink;
+    if (age >= 9) {
+      f.nextBlink = ticks + 160 + Math.floor(Math.random() * 240);
+    } else if (age >= 0) {
+      const closed = Math.min(1, (age + 1) / 3, (9 - age) / 3);
+      for (const [x, y, width] of [[-6, -2, 12], [16, -2, 7]]) {
+        ctx.fillStyle = '#d78e6a';
+        ctx.fillRect(x, y, width, closed * 5);
+        ctx.beginPath();
+        ctx.moveTo(x, y + closed * 4);
+        ctx.quadraticCurveTo(x + width / 2, y + closed * 6, x + width, y + closed * 4);
+        ctx.strokeStyle = '#4b251d';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+      }
+    }
+  }
+  ctx.restore();
+}
+
+function drawUrbanGuard(f, frame) {
+  // Join inside the shorts, keeping the moving hand in front of the fixed legs.
+  const upper = sprites[frame.key];
+  ctx.save();
+  ctx.translate(f.x, currentGround() + f.y);
+  ctx.scale(f.facing * artScale, artScale);
+  ctx.translate(-184, -484);
+  const turned = frame.key === 'urban-0-9';
+  ctx.save();
+  ctx.clip(new Path2D('M-20 255 H68 V290 H145 V267 H248 V255 H410 V500 H-20 Z'));
+  ctx.drawImage(sprites['urban-guard-base'].image, -8, 9, 390, 485);
+  ctx.restore();
+  // Overlap inside the fabric, following the folds around the wrist.
+  ctx.clip(new Path2D(turned
+    ? 'M-10 0 H400 V261 H268 L266 272 H235 L160 297 H66 L51 259 L56 240 L45 229 H-10 Z'
+    : 'M-10 0 H400 V261 H268 L266 274 H230 L140 295 V311 H72 V296 L48 265 H-10 Z'));
+  ctx.drawImage(upper.image, 184 - upper.x, 484 - upper.y);
   ctx.restore();
 }
 
@@ -1858,6 +1906,104 @@ function drawPenoBoat(seconds) {
   ctx.translate(x,y);
   ctx.rotate(swell*.025);
   drawSprite('peno-fisherman',0,0);
+  ctx.restore();
+}
+
+const ARENA_SLEEVE_SHADE = ctx.createLinearGradient(0, -11, 0, 11);
+ARENA_SLEEVE_SHADE.addColorStop(0, '#491e03bb');
+ARENA_SLEEVE_SHADE.addColorStop(.4, '#ffc24a22');
+ARENA_SLEEVE_SHADE.addColorStop(1, '#491e03cc');
+const ARENA_GIRL_CLIP = new Path2D(
+  'M-29 0 H20 L23 53 L20 97 L54 111 V270 H-54 V109 L-29 97 L-26 53 Z'
+);
+const ARENA_SIDES = [-1, 1];
+
+function arenaSign() {
+  if (selectedLocation !== 'arena' || !ko?.landed) return null;
+  // Victory takes priority in a Maslach mirror match.
+  if (ko.winner.name === 'maslo') return 'win';
+  return ko.loser.name === 'maslo' ? 'loss' : null;
+}
+
+// Sample the sweater knit from the torso for each moving sleeve segment.
+function drawArenaSleeve(x, y, endX, endY) {
+  const length = Math.hypot(endX - x, endY - y);
+  const {image, sleeve} = sprites['arena-girl'];
+  const w = image.naturalWidth, h = image.naturalHeight;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(Math.atan2(endY - y, endX - x));
+  roundRectPath(-10, -11, length + 20, 22, 10);
+  ctx.clip();
+  ctx.drawImage(image, sleeve.x * w, sleeve.y * h, sleeve.w * w, sleeve.h * h,
+    -10, -11, length + 20, 22);
+  ctx.fillStyle = ARENA_SLEEVE_SHADE;
+  ctx.fillRect(-10, -11, length + 20, 22);
+  ctx.restore();
+}
+
+function drawArenaGirl() {
+  const x = 175, y = 520;
+  const sign = arenaSign();
+  if (!sign) {
+    drawSprite('arena-girl', x, y);
+    return;
+  }
+
+  const t = reducedMotion.matches ? 1 : Math.min(1, ko.layTicks / 34);
+  const lift = t * t * (3 - 2 * t);
+  const sway = reducedMotion.matches ? 0 : Math.sin(ko.layTicks * .13) * lift;
+  const edge = 109 - 118 * lift;
+  ctx.save();
+  // Local origin at the crown. Keep the original hair, torso and legs between the sleeves.
+  ctx.translate(x, y - 270);
+  ctx.save();
+  ctx.clip(ARENA_GIRL_CLIP);
+  drawSprite('arena-girl', 0, 270);
+  ctx.restore();
+
+  // Bend both elbows outwards as the lower edge passes the shoulders.
+  const tilt = -.065 * (1 - lift) + .035 * sway;
+  const elbow = 45 + 26 * Math.sin(Math.PI * lift);
+  const elbowY = 88 - 56 * lift;
+  for (const side of ARENA_SIDES) {
+    const wrist = side * 51;
+    const wristY = edge + wrist * tilt + 7;
+    drawArenaSleeve(side * 21 - 3, 60, side * elbow, elbowY);
+    drawArenaSleeve(side * elbow, elbowY, wrist, wristY);
+  }
+
+  ctx.translate(0, edge);
+  ctx.rotate(tilt);
+  ctx.scale(1, .12 + .88 * Math.min(1, t * 3));
+  ctx.fillStyle = '#452437';
+  ctx.fillRect(-110, -82, 222, 86);
+  ctx.fillStyle = '#fff2ce';
+  ctx.fillRect(-108, -80, 216, 80);
+  ctx.strokeStyle = '#cc3656';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(-103, -75, 206, 70);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = 'italic 900 34px Arial, sans-serif';
+  ctx.fillStyle = '#342034';
+  const won = sign === 'win';
+  ctx.fillText(won ? 'Ванечка -' : 'От него', 0, -55, 190);
+  ctx.fillStyle = '#c51e48';
+  ctx.fillText(won ? 'Я твоя' : 'воняет!', 0, -22, won ? 126 : 190);
+  ctx.font = 'bold 24px sans-serif';
+  for (const side of ARENA_SIDES) {
+    if (won) ctx.fillText('♥', side * 80, -23);
+    for (let i = -2; i <= 1; i++) {
+      roundRectPath(side * 51 + i * 4, -7 + Math.abs(i), 5, 12, 2);
+      ctx.fillStyle = '#f6b18b';
+      ctx.fill();
+      ctx.strokeStyle = '#713828';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#c51e48';
+  }
   ctx.restore();
 }
 
@@ -2124,6 +2270,8 @@ function triggerDashDir(f, dir) {
   if (!f || !running || f.attack || f.stun || f.landingLag || f.y || f.crouch || f.dash) return;
   const back = dir !== f.facing;
   f.dash = { dir, ticks: back ? 13 : 14, back };
+  audio.playDash(back, f.name);
+  if (isOnlineHost()) netEvents.push({ e:'dash', back, fighter: f.name });
   if (back) f.vy = -3.6;
 }
 
@@ -2362,7 +2510,7 @@ function tickCountdown(now) {
   if (raw !== countdownStep) {
     countdownStep = raw;
     countdownShow(String(3 - raw), raw === 2 ? 'count--one' : '');
-    audio.playCue(raw === 2 ? 680 : 580, raw === 2 ? 880 : 740, 0.14);
+    audio.playCountdownDrum(raw);
   }
 }
 
@@ -2379,7 +2527,7 @@ function showCountdown() {
   stageScreen.hidden = false;
   countdownEl.hidden = false;
   countdownShow('3', '');
-  audio.playCue(520, 680, 0.13);
+  audio.playCountdownDrum(0);
   syncMatchupText();
 }
 
@@ -2389,7 +2537,7 @@ function beginMatch() {
   reset();
   overlay.hidden = true;
   running = true;
-  audio.playCue(860, 1120, 0.15);
+  audio.playFightGong();
   syncMatchupText();
 }
 
@@ -2408,7 +2556,7 @@ function showVsSplash() {
   vsView.hidden = false;
   stageScreen.hidden = false;
   syncMatchupText();
-  audio.playCue(520, 780, 0.14);
+  audio.playUiDrum(true);
   stageAdvance = mode === 'online' ? null : showCountdown;
   stageTimer = setTimeout(showCountdown, 1300);
 }
@@ -2515,8 +2663,8 @@ function showTowerScreen(afterVictory = false) {
     }
   }
   syncMatchupText();
-  audio.playCue(390, 560, 0.12);
-  stageCueTimer = setTimeout(() => audio.playCue(540, 780, 0.13), 520);
+  audio.playUiDrum(false);
+  stageCueTimer = setTimeout(() => audio.playUiDrum(true), 520);
   stageAdvance = null;
   stageTimer = setTimeout(showCountdown, 7000);
 }
@@ -2774,7 +2922,7 @@ if (online && onlineLobby) {
   online.onEvent(evt => {
     if (mode !== 'online') return;
     if (evt.type === 'incoming') {
-      audio.playCue(520, 760, 0.14);
+      audio.playUiDrum(true);
     } else if (evt.type === 'enter_select' && evt.match) {
       if (!Object.hasOwn(LOCATIONS, evt.match.arena) || !Object.hasOwn(ROSTER, evt.match.selfFighter)) {
         online.abortMatch('Неизвестный боец или арена');
@@ -2865,13 +3013,14 @@ if (online && onlineLobby) {
         }
         if (Array.isArray(msg.ev)) {
           for (const e of msg.ev) {
-            if (e.e === 'swing') audio.playSwing(Boolean(e.heavy));
+            if (e.e === 'swing') audio.playSwing(Boolean(e.heavy), e.fighter || null);
             else if (e.e === 'hit') {
               sparks.push({ x: e.x, y: e.y, age: 0, blocked: Boolean(e.blocked) });
-              audio.playHit(Boolean(e.heavy), Boolean(e.blocked));
+              audio.playHit(Boolean(e.heavy), Boolean(e.blocked), e.fighter || null);
             } else if (e.e === 'chase') audio.playChase();
-            else if (e.e === 'koBounce') audio.playHit(false, true);
-            else if (e.e === 'koLand') audio.playCue(e.leftWon ? 620 : 280, e.leftWon ? 880 : 160, 0.22);
+            else if (e.e === 'dash') audio.playDash(Boolean(e.back), e.fighter || null);
+            else if (e.e === 'koBounce') audio.playBodyBounce(e.fighter || null);
+            else if (e.e === 'koLand') { audio.playBodySlam(e.fighter || null); if (!e.leftWon) audio.playVictoryGong(); else audio.playDrawDrum(); }
             else if (e.e === 'crowd') audio.playCrowdOutcome(!e.draw && !e.leftWon, Boolean(e.draw));
           }
         }
