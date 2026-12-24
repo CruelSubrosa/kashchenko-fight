@@ -443,6 +443,32 @@ window.fightArt.animations.flint[21] = [...window.fightArt.animations.flint[20]]
   ];
   flint[250] = strike('flint-kick', 0, [431,436,367,436], [5,6,4,5], [30,-354,298,-254]);
   flint[260] = strike('flint-kick', 444, [434,428,349,428], [10,6,6,8], [36,-452,334,-301]);
+  sprites['flint-uppercut'] = {
+    url: 'assets/characters/flint/flint-uppercut.png', w: 1229, h: 395, x: 0, y: 0
+  };
+  const up = (sx, sy, width, height, centerX, footY, time, box = null) => ({
+    key: 'flint-uppercut', sx, sy, width, height, centerX, footY, scale: 1.46, time, x: 0, y: 0, flip: '', box
+  });
+  flint[240] = [
+    up(0,   166, 263, 229, 134, 228, 7),
+    up(271,  77, 349, 318, 126, 317, 4, [55, -320, 290, -140]),
+    up(628,   0, 312, 395, 102, 394, 8, [70, -540, 295, -180]),
+    up(948,  35, 273, 360,  74, 359, 6),
+    { ...flint[0][0], time: 6 }
+  ];
+  sprites['flint-sweep'] = {
+    url: 'assets/characters/flint/flint-sweep.png', w: 1647, h: 360, x: 0, y: 0
+  };
+  const sw = (sx, sy, width, height, centerX, footY, time, box = null) => ({
+    key: 'flint-sweep', sx, sy, width, height, centerX, footY, scale: 1.07, time, x: 0, y: 0, flip: '', box
+  });
+  flint[245] = [
+    sw(0,    48, 318, 312, 139, 310, 6),
+    sw(326,   0, 304, 360, 154, 358, 5),
+    sw(638,  66, 578, 294, 141, 292, 9, [110, -115, 450, -8]),
+    sw(1224, 89, 423, 271, 128, 269, 7),
+    { ...flint[0][0], time: 5 }
+  ];
 }
 
 // Patlach: hold the last pose until input changes.
