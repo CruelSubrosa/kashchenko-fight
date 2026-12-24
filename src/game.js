@@ -1159,6 +1159,7 @@ function resetTournamentSession() {
   tournament.active=false; tournament.stage=0; tournament.hero=null;
   tournament.opponents=[]; tournament.locations=[]; tournament.beaten=[];
   tournament.score=0; tournament.continueLeft=0; tournament.intermissionTimer=0; tournament.aiTier=0;
+  tournament.introShown = false;
 }
 
 function beginTournament() {
@@ -1262,6 +1263,7 @@ function exitArenaToMenu() {
   running = false;
   ko = null;
   hitstop = 0;
+  if (window.fightStory) window.fightStory.stop();
   if (mode === 'tournament') { endTournamentSession(); return; }
   reset();
   overlay.hidden = false;
@@ -2290,6 +2292,7 @@ function tryDash(f, code) {
 const controls = new Set([...Object.keys(limbKeys),'Space','ArrowLeft','ArrowRight','ArrowDown','ArrowUp']);
 let pending = null;
 addEventListener('keydown', event => {
+  if (window.fightStory?.handleKey(event)) return;
   if (!introScreen.hidden && (event.code === 'Enter' || event.code === 'Space')) {
     event.preventDefault();
     introStart.click();
@@ -3178,7 +3181,12 @@ start.addEventListener('click',()=>{
     overlayStep = 'fighter';
     reset();
     overlay.hidden = true;
-    showTowerScreen();
+    if (window.fightStory?.hasStory(tournament.hero) && !tournament.introShown) {
+      tournament.introShown = true;
+      window.fightStory.play(tournament.hero, () => showTowerScreen());
+    } else {
+      showTowerScreen();
+    }
     return;
   }
   if (overlayStep === 'fighter' && !(mode === 'tournament' && tournament.active)) {
