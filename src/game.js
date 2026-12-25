@@ -125,6 +125,7 @@ const CPU_PROFILES = {
 function cpuTier(){ return (mode==='tournament' && tournament.active) ? Math.min(2, tournament.stage-1) : 1; }
 function cpuCfg(){ return TOURNAMENT.ai[cpuTier()] || TOURNAMENT.ai[1]; }
 
+const LUNGE_ENABLED = false;
 const LUNGE_FRAMES = 14;
 const LUNGE_STEP = 8;
 
@@ -708,7 +709,7 @@ function fighter(name, x, facing) {
     attack:0, connected:false, stun:0, knock:0, block:false, crouch:false, dash:null, rebound:0, series:0, lastHit:-200,
     airKickAt:null, landingLag:0,
     energy:0, cpu:false,
-    prevX:x, walkPhase:0, walkBlend:0, walkDir:1};
+    prevX:x, walkPhase:0, walkBlend:0, walkDir:1, dashTrail:[]};
 }
 
 function reset() {
@@ -768,7 +769,7 @@ function localInputState() {
 
 function resolveAttackFromState(f, limb, inp) {
   const forward = (inp.h || 0) === f.facing;
-  if (limb === 'lp') return forward ? 230 : 200;
+  if (limb === 'lp') return LUNGE_ENABLED && forward ? 230 : 200;
   if (limb === 'rp') return (f.name === 'flint' && inp.d && !f.y) ? 240 : 220;
   if (limb === 'lk') return 250;
   if (limb === 'rk') {
@@ -790,7 +791,7 @@ function consumeAttack(f, queued, input) {
 
 function attack(f, action) {
   const resolved = animations[f.name][action] ? action : 220;
-  const cancelToDash = resolved === 230 && (f.attack === 200 || f.attack === 250) && f.connected;
+  const cancelToDash = LUNGE_ENABLED && resolved === 230 && (f.attack === 200 || f.attack === 250) && f.connected;
   if (f.stun || f.landingLag || (f.attack && !cancelToDash)) return;
   if (resolved === AIR_KICK) {
     if (f.dash || f.airKickAt !== null) return;
@@ -868,7 +869,7 @@ function cpuPickAttack(f, enemy, distance, profile, counter, expected) {
   let total = 0;
   for (const move of Object.values(CPU_MOVES[f.name])) {
     const {code, reach, depth, startup} = move;
-    if (code === 230 ? f.energy < 60 : !spec.cpuActions.includes(code)) continue;
+    if (code === 230 ? (!LUNGE_ENABLED || f.energy < 60) : !spec.cpuActions.includes(code)) continue;
     // CPU launches attacks inside advance(), so time=0 skips the lunge step (13 steps max).
     const travel = code === 230 ? LUNGE_STEP * Math.min(LUNGE_FRAMES - 1, move.end - 2) : 0;
     const gap = distance - reach - body.halfW;
@@ -978,6 +979,10 @@ function advance(f, enemy, cpu) {
     f.knock *= .78;
     if (Math.abs(f.knock) <= 0.2) f.knock = 0;
   }
+  if (f.dashTrail?.length) {
+    for (const tr of f.dashTrail) tr.life--;
+    while (f.dashTrail.length && f.dashTrail[0].life <= 0) f.dashTrail.shift();
+  }
   if (f.stun) {
     f.dash = null;
     f.stun--;
@@ -989,7 +994,7 @@ function advance(f, enemy, cpu) {
     f.block = f.crouch = false;
     move(f,44);
   } else if (f.attack) {
-    if (cpu && mode !== 'training' && cpuTier() > 0 && f.connected && f.ai.hit && f.ai.follow &&
+    if (LUNGE_ENABLED && cpu && mode !== 'training' && cpuTier() > 0 && f.connected && f.ai.hit && f.ai.follow &&
         (f.attack === 200 || f.attack === 250) && f.energy >= 60) {
       const lunge = CPU_MOVES[f.name][230];
       const maxRange = lunge.reach + bodyMetrics(enemy).halfW + LUNGE_STEP * Math.min(LUNGE_FRAMES, lunge.end - 1);
@@ -1019,6 +1024,10 @@ function advance(f, enemy, cpu) {
     }
   } else if (f.dash) {
     const spec = ROSTER[f.name];
+    if (!reducedMotion.matches) {
+      f.dashTrail.push({ x: f.x, y: f.y, action: f.dash.back ? 21 : 20, time: f.time, facing: f.facing, dir: f.dash.dir, life: 6 });
+      if (f.dashTrail.length > 5) f.dashTrail.shift();
+    }
     f.x += f.dash.dir * spec.speed * (f.dash.back ? 1.85 : 2.15);
     f.dash.ticks--;
     f.block = false;
@@ -1528,13 +1537,13 @@ function transformSprite(scale, facing, flip = '', rotation = 0) {
   if (rotation) ctx.rotate(rotation);
 }
 
-function drawFighter(f) {
+function drawFighter(f, ghost = false) {
   const frame = fighterFrame(f);
   if (frame.key === 'urban-stance') return drawUrbanStance(f, frame);
   if (f.name === 'urban' && f.action >= 120 && f.action <= 151 && frame.key.startsWith('urban-0-9')) {
     return drawUrbanGuard(f, frame);
   }
-  if (f.name === 'flint' && frame.sx != null) return drawFlintFrame(f, frame);
+  if (f.name === 'flint' && frame.sx != null) return drawFlintFrame(f, frame, ghost);
 
   const shake = hitstop > 0 && f.stun ? Math.sin(hitstop * 2.4) * 5 * bodyScale : 0;
   let lift = f.y;
@@ -1613,14 +1622,16 @@ function fighterFrame(f) {
   return frame;
 }
 
-function drawFlintFrame(f, frame) {
+function drawFlintFrame(f, frame, ghost = false) {
   const striking = frame.key === 'flint-punch' || frame.key === 'flint-kick';
   const walking = frame.key === 'flint-step';
   const width = frame.width ?? (striking ? 887 : walking ? 512 : 724);
   const height = frame.height ?? (striking ? 443 : width);
   const scale = frame.scale ?? (striking ? 1.10 : walking ? .97 : .67);
   ctx.save();
-  ctx.filter = 'contrast(94%) saturate(88%) brightness(104%)';
+  ctx.filter = ghost
+    ? 'contrast(90%) saturate(42%) brightness(112%) blur(1.8px)'
+    : 'contrast(94%) saturate(88%) brightness(104%)';
   // Keep the hips on the flight arc as the legs fold up. Release the
   // extra height as the back approaches the floor, even on an aerial KO.
   const tuck = frame === animations.flint[5030][1] ? Math.min(160, -f.y * 1.8) : 0;
@@ -2118,7 +2129,35 @@ function draw(now) {
     ctx.fill();
     ctx.restore();
   }
-  poses.forEach(drawFighter);
+  if (!reducedMotion.matches) {
+    for (const f of poses) {
+      if (!f.dashTrail?.length) continue;
+      for (const tr of f.dashTrail) {
+        const t = tr.life / 6;
+        ctx.save();
+        ctx.translate(tr.x, g + tr.y);
+        ctx.transform(1, 0, -0.11 * tr.dir, 1, 0, 0);
+        ctx.scale(1.05, 0.99);
+        ctx.translate(-tr.x, -(g + tr.y));
+        ctx.globalAlpha = 0.46 * (t ** 1.35);
+        ctx.filter = 'contrast(90%) saturate(42%) brightness(112%) blur(1.8px)';
+        drawFighter({ ...f, x: tr.x, y: tr.y, action: tr.action, time: tr.time, facing: tr.facing, dash: null }, true);
+        ctx.restore();
+      }
+    }
+  }
+  for (const f of poses) {
+    if (!reducedMotion.matches && f.dash) {
+      ctx.save();
+      ctx.translate(f.x, g + f.y);
+      ctx.transform(1, 0, -0.10 * f.dash.dir, 1, 0, 0);
+      ctx.translate(-f.x, -(g + f.y));
+      drawFighter(f);
+      ctx.restore();
+    } else {
+      drawFighter(f);
+    }
+  }
   for(const spark of sparks) {
     const size=20+spark.age*4;
     ctx.strokeStyle=spark.blocked?'#a1c8ff':'#ffce79';
@@ -2356,7 +2395,7 @@ function clearInputs(localOnly = false) {
   lastLeftTap = -99;
   lastRightTap = -99;
   if (!localOnly) {
-    if (fighters) for (const f of fighters) f.dash = null;
+    if (fighters) for (const f of fighters) { f.dash = null; if (f.dashTrail) f.dashTrail.length = 0; }
     remotePending = null;
     remoteInput = { h:0, u:false, d:false, blk:false };
   }
