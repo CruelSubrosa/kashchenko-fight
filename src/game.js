@@ -127,6 +127,10 @@ function cpuCfg(){ return TOURNAMENT.ai[cpuTier()] || TOURNAMENT.ai[1]; }
 
 const LUNGE_FRAMES = 14;
 const LUNGE_STEP = 8;
+const PROXY_GUARD_RANGE = 400;
+const FACING_DEADZONE = 32;
+const BACKWALK_FACTOR = 0.84;
+const KO_SLOW_TICKS = 66;
 
 // Read startup, active frames and reach from the same data used by hitBox().
 function cpuMoveData(name, code) {
@@ -817,19 +821,24 @@ function attack(f, action) {
   if (isOnlineHost()) netEvents.push({ e:'swing', heavy, fighter: f.name });
 }
 
-function inputFromState(f, inp) {
+function inputFromState(f, inp, enemy) {
   const spec = ROSTER[f.name];
   const horizontal = inp.h || 0;
-  f.block = Boolean(inp.blk) || horizontal === -f.facing;
+  const backing = horizontal === -f.facing;
+  const threat = Boolean(enemy && enemy.attack && Math.abs(enemy.x - f.x) <= PROXY_GUARD_RANGE);
+  f.block = Boolean(inp.blk) || (backing && threat);
   f.crouch = Boolean(inp.d) && !f.y;
   if (inp.u && !f.y && !f.crouch) f.vy = spec.jump;
-  if (!f.crouch) f.x += horizontal * (f.block ? spec.blockSpeed : spec.speed);
+  if (!f.crouch) {
+    const moveSpeed = f.block ? spec.blockSpeed : backing ? spec.speed * BACKWALK_FACTOR : spec.speed;
+    f.x += horizontal * moveSpeed;
+  }
   return f.y ? 50 : f.block && (inp.blk || f.crouch) ? (f.crouch ? 131 : 121) :
-    f.crouch ? 11 : horizontal ? (f.block ? 21 : 20) : 0;
+    f.crouch ? 11 : horizontal ? (backing ? 21 : 20) : 0;
 }
 
-function inputPlayer(f) {
-  return inputFromState(f, localInputState());
+function inputPlayer(f, enemy) {
+  return inputFromState(f, localInputState(), enemy);
 }
 
 // Observe even during stun and recovery. Predict from previous attacks only,
@@ -961,7 +970,8 @@ function inputCpu(f, enemy) {
 
 function advance(f, enemy, cpu) {
   f.rebound = Math.max(0, f.rebound-1);
-  if (!f.attack && !f.dash) f.facing = enemy.x >= f.x ? 1 : -1;
+  const dxFacing = enemy.x - f.x;
+  if (!f.attack && !f.dash && Math.abs(dxFacing) > FACING_DEADZONE) f.facing = dxFacing > 0 ? 1 : -1;
   if (f.y || f.vy) {
     const wasAir = f.y < 0; const prevVy = f.vy;
     f.y = Math.min(0, f.y + f.vy);
@@ -1030,7 +1040,7 @@ function advance(f, enemy, cpu) {
       move(f, f.dash.back ? 21 : 20);
     }
   } else {
-    const next = cpu ? inputCpu(f,enemy) : (mode === 'online' && f === fighters[1] ? inputFromState(f, remoteInput) : inputPlayer(f));
+    const next = cpu ? inputCpu(f,enemy) : (mode === 'online' && f === fighters[1] ? inputFromState(f, remoteInput, enemy) : inputPlayer(f, enemy));
     if (!f.attack && !f.dash) move(f,next);
   }
   f.time++;
@@ -1120,8 +1130,9 @@ function strike(f, victim, box, action) {
   if (victim.cpu && victim.ai) victim.ai.blocked = blocked;
 
   const [minX, maxX] = currentBounds();
-  if (victim.x <= minX + 4 || victim.x >= maxX - 4) {
-    f.knock = -f.facing * (blocked ? 3.5 : 4.5);
+  const backWall = f.facing > 0 ? victim.x >= maxX - 20 : victim.x <= minX + 20;
+  if (backWall) {
+    f.knock = -f.facing * (blocked ? 3 : 9);
   }
 
   if (!blocked && action === 240 && victim.hp > 0) {
@@ -1152,7 +1163,8 @@ function strike(f, victim, box, action) {
   sparks.push({x:hitX,y:hitY,age:0,blocked});
   audio.playHit(hitDamage >= 90, blocked, victim.name);
   if (isOnlineHost()) netEvents.push({ e:'hit', x:Math.round(hitX), y:Math.round(hitY), heavy:hitDamage >= 90, blocked, fighter: victim.name });
-  hitstop = !victim.hp ? 9 : blocked ? 4 : (hitDamage >= 90 ? 7 : 4);
+  const tier = hitDamage >= 90 ? 2 : hitDamage >= 60 ? 1 : 0;
+  hitstop = !victim.hp ? 14 : blocked ? [4, 6, 8][tier] : [5, 8, 11][tier];
 }
 
 function resetTournamentSession() {
@@ -1505,6 +1517,7 @@ function update() {
       landed: !fly,
       bounced: !fly,
       layTicks: 0,
+      slowTicks: fly ? KO_SLOW_TICKS : 0,
     };
     if (isOnlineHost()) syncAccessibilityLocks();
   }
@@ -1624,7 +1637,8 @@ function drawFlintFrame(f, frame) {
   // Keep the hips on the flight arc as the legs fold up. Release the
   // extra height as the back approaches the floor, even on an aerial KO.
   const tuck = frame === animations.flint[5030][1] ? Math.min(160, -f.y * 1.8) : 0;
-  ctx.translate(f.x, currentGround() + f.y - tuck * artScale * scale);
+  const shake = (!reducedMotion.matches && hitstop > 0 && f.stun) ? Math.sin(hitstop * 2.4) * 5 * bodyScale : 0;
+  ctx.translate(f.x + shake, currentGround() + f.y - tuck * artScale * scale);
   positionAtlasFrame(frame, f.facing, scale, frame.footY ?? 710);
   if (frame.drop != null) window.fightArt.drawFlintVictory(ctx, frame);
   else {
@@ -2444,7 +2458,12 @@ function loop(now) {
           continue;
         }
         if (ko) {
-          updateKo();
+          if (ko.slowTicks > 0) {
+            ko.slowTicks--;
+            if (ko.slowTicks % 3 === 0) updateKo();
+          } else {
+            updateKo();
+          }
           sendHostSnapshot();
           continue;
         }
