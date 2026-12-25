@@ -157,6 +157,15 @@ window.fightArt.animations.flint[0] = [
   });
   flint[5000] = [hit(22,436,222,5), hit(458,409,207,-1)];
   flint[5002] = [hit(867,440,219,3), hit(1307,421,202,5), hit(1728,432,206,-1)];
+  sprites['flint-crouch-hit'] = {
+    url: 'assets/characters/flint/flint-crouch-hit.png', w: 950, h: 474, x: 0, y: 0
+  };
+  const chit = (sx, sy, width, height, centerX, footY, time) => ({
+    key: 'flint-crouch-hit', sx, sy, width, height, centerX, footY,
+    scale: 0.78, time, x: 0, y: 0, flip: '', box: null
+  });
+  flint[5020] = [chit(0, 0, 435, 474, 232, 471, -1)];
+  flint[5022] = [chit(447, 2, 503, 472, 300, 469, 9), chit(0, 0, 435, 474, 232, 471, -1)];
 
   const fall = (sy, height, centerX, footY, time) => ({
     key:'flint-knockdown', sx:0, sy, width:793, height, centerX, footY,
