@@ -686,3 +686,9 @@ for (const key of [
 window.fightArt.sprites['arena-girl'].sleeve = {
   x:216/783, y:670/2007, w:174/783, h:106/2007,
 };
+window.fightArt.sprites['park-spectator-yellow'] = {
+  url: 'assets/locations/park/park-spectator-yellow.png', w: 672, h: 424, x: 0, y: 0
+};
+window.fightArt.sprites['park-spectator-jersey3'] = {
+  url: 'assets/locations/park/park-spectator-jersey3.png', w: 672, h: 476, x: 0, y: 0
+};
