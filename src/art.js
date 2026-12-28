@@ -173,8 +173,21 @@ window.fightArt.animations.flint[0] = [
   });
   flint[5030] = [fall(0,556,345,530,16), fall(575,357,355,342,-1)];
   // Contact, bounce, rest. The last cel also serves as the timeout pose.
+  sprites['flint-lying'] = {
+    url:'assets/characters/flint/flint-lying.png', w:800, h:291, x:0, y:0
+  };
   flint[5150] = [
-    fall(932,466,366,435,5), fall(1398,333,336,304,8), fall(1740,243,374,223,-1)
+    fall(932,466,366,435,5), fall(1398,333,336,304,8),
+    { key:'flint-lying', sx:0, sy:0, width:800, height:291, centerX:399, footY:287, scale:.66, time:-1, x:0, y:0, flip:'', box:null }
+  ];
+  sprites['flint-getup'] = {
+    url:'assets/characters/flint/flint-getup.png', w:666, h:439, x:0, y:0
+  };
+  // Push up onto hand -> low crouch (hand on floor) -> low wide squat rise.
+  flint[5120] = [
+    { key:'flint-getup', sx:0, sy:0, width:666, height:439, centerX:335, footY:432, scale:.65, time:9, x:0, y:0, flip:'', box:null },
+    { key:'flint-guard', sx:0, sy:512, width:512, height:512, centerX:256, footY:496, scale:.98, time:7, x:0, y:0, flip:'', box:null },
+    { key:'flint-guard', sx:0, sy:0, width:512, height:512, centerX:256, footY:503, scale:.98, time:6, x:0, y:0, flip:'', box:null }
   ];
 }
 
@@ -860,6 +873,16 @@ window.fightArt.sprites['urban-guard-base'] = {
   });
   brick[5030] = [kd(0, 0, 205, 16), kd(1, 0, 179, -1)];
   brick[5150] = [kd(2, 0, 202, 5), kd(0, 1, 194, 8), kd(1, 1, 195, -1)];
+
+  // Zangief-inspired get-up (5120): push up -> low tripod -> existing crouch rise.
+  sprites['brick-getup'] = {
+    url: 'assets/characters/brick/brick-getup.png', w: 1248, h: 444, x: 0, y: 0
+  };
+  const getup = (col, centerX, time) => ({
+    key: 'brick-getup', sx: col * 624, sy: 0, width: 624, height: 444,
+    scale: 0.74, centerX, footY: 432, time, x: 0, y: 0, flip: '', box: null
+  });
+  brick[5120] = [getup(0, 312, 8), getup(1, 312, 8), crouch(1448, 6), crouch(724, 5), crouch(0, 5)];
 
   // Meme victory (180/181): windup -> whiff -> slip -> crash -> get up -> teary salute.
   sprites['brick-victory'] = {
