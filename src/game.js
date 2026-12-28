@@ -747,7 +747,7 @@ function held(code) {
 function fighter(name, x, facing) {
   const spec = ROSTER[name];
   return {name, x, facing, hp:spec.maxHp, maxHp:spec.maxHp, y:0, vy:0, action:0, time:0,
-    attack:0, connected:false, stun:0, knock:0, block:false, crouch:false, dash:null, rebound:0, series:0, lastHit:-200,
+    attack:0, connected:false, stun:0, knock:0, block:false, crouch:false, dash:null, knockdown:null, rebound:0, series:0, lastHit:-200,
     airKickAt:null, landingLag:0,
     energy:0, cpu:false,
     prevX:x, walkPhase:0, walkBlend:0, walkDir:1, dashTrail:[]};
@@ -853,7 +853,7 @@ function attack(f, action) {
     }
     f.airKickAt = f.action === 50 ? f.time : 0;
   } else if (f.y) return;
-  if (f.dash && (f.dash.back || f.dash.ticks > 8)) return;
+  if (f.dash && (f.dash.back || f.dash.ticks > 5)) return;
   if (f.cpu && resolved === 230 && f.energy < 60) { attack(f, 220); return; }
   if (f.cpu && resolved === 230) f.energy -= 60;
   f.dash = null;
@@ -1015,8 +1015,65 @@ function inputCpu(f, enemy) {
   return 0;
 }
 
+function advanceKnockdown(f) {
+  const kd = f.knockdown;
+  if (kd.phase === 'air') {
+    const [minX, maxX] = currentBounds();
+    f.x += kd.vx;
+    if (f.x <= minX || f.x >= maxX) {
+      f.x = Math.max(minX, Math.min(maxX, f.x));
+      kd.vx = 0;
+    }
+    kd.vx *= .985;
+    f.y += f.vy;
+    f.vy += .56;
+    if (f.y >= 0) {
+      f.y = 0;
+      if (!kd.bounced && f.vy > 3) {
+        kd.bounced = true;
+        f.vy = -2.2;
+        kd.vx *= .4;
+        move(f, 5150);
+        audio.playHit(false, true);
+      } else {
+        f.vy = 0;
+        kd.vx = 0;
+        kd.phase = 'lie';
+        kd.timer = 18;
+        move(f, 5150);
+      }
+    }
+    f.time++;
+    return;
+  }
+  if (kd.phase === 'lie') {
+    kd.timer--;
+    f.time++;
+    if (kd.timer <= 0) {
+      kd.phase = 'getup';
+      kd.timer = framesFor(f.name, 5120).reduce((s, fr) => s + Math.max(1, fr.time), 0);
+      move(f, 5120);
+    }
+    return;
+  }
+  kd.timer--;
+  f.time++;
+  if (kd.timer <= 0) {
+    f.knockdown = null;
+    move(f, 0);
+  }
+}
+
 function advance(f, enemy, cpu) {
   f.rebound = Math.max(0, f.rebound-1);
+  if (f.dashTrail?.length) {
+    for (const tr of f.dashTrail) tr.life--;
+    while (f.dashTrail.length && f.dashTrail[0].life <= 0) f.dashTrail.shift();
+  }
+  if (f.knockdown) {
+    advanceKnockdown(f);
+    return;
+  }
   const dxFacing = enemy.x - f.x;
   if (!f.attack && !f.dash && Math.abs(dxFacing) > FACING_DEADZONE) f.facing = dxFacing > 0 ? 1 : -1;
   if (f.y || f.vy) {
@@ -1034,10 +1091,6 @@ function advance(f, enemy, cpu) {
     f.x += f.knock;
     f.knock *= .78;
     if (Math.abs(f.knock) <= 0.2) f.knock = 0;
-  }
-  if (f.dashTrail?.length) {
-    for (const tr of f.dashTrail) tr.life--;
-    while (f.dashTrail.length && f.dashTrail[0].life <= 0) f.dashTrail.shift();
   }
   if (f.stun) {
     f.dash = null;
@@ -1080,11 +1133,14 @@ function advance(f, enemy, cpu) {
     }
   } else if (f.dash) {
     const spec = ROSTER[f.name];
-    if (!reducedMotion.matches) {
-      f.dashTrail.push({ x: f.x, y: f.y, action: f.dash.back ? 21 : 20, time: f.time, facing: f.facing, dir: f.dash.dir, life: 6 });
-      if (f.dashTrail.length > 5) f.dashTrail.shift();
+    const total = f.dash.total ?? (f.dash.back ? 9 : 10);
+    const progress = Math.max(0, 1 - f.dash.ticks / total);
+    const burst = f.dash.back ? 3.2 - 2.1 * progress : 3.5 - 2.2 * progress;
+    if (!reducedMotion.matches && f.dash.ticks % 2 === 1) {
+      f.dashTrail.push({ x: f.x, y: f.y, action: f.dash.back ? 21 : 20, time: f.time, facing: f.facing, dir: f.dash.dir, life: 4 });
+      if (f.dashTrail.length > 2) f.dashTrail.shift();
     }
-    f.x += f.dash.dir * spec.speed * (f.dash.back ? 1.85 : 2.15);
+    f.x += f.dash.dir * spec.speed * burst;
     f.dash.ticks--;
     f.block = false;
     f.crouch = false;
@@ -1159,7 +1215,7 @@ function drawDebugBoxes(poses) {
 }
 
 function strike(f, victim, box, action) {
-  if (!box) return;
+  if (!box || victim.knockdown) return;
   const hb = hurtBox(victim);
   if (box.right < hb.left || box.left > hb.right ||
       box.bottom < hb.top || box.top > hb.bottom) return;
@@ -1192,9 +1248,22 @@ function strike(f, victim, box, action) {
   }
 
   if (!blocked && action === 240 && victim.hp > 0) {
-    victim.vy = -8.6;
-    victim.y = Math.min(victim.y, -2);
-    victim.knock = f.facing * 7.5;
+    if (victim.name === 'flint' || victim.name === 'brick') {
+      victim.stun = 0;
+      victim.knock = 0;
+      victim.crouch = false;
+      victim.block = false;
+      victim.facing = -f.facing;
+      victim.y = Math.min(victim.y, -2);
+      victim.vy = -7.8;
+      victim.knockdown = { phase: 'air', vx: f.facing * 5.8, bounced: false, timer: 0 };
+      move(victim, 5030);
+      victim.time = 0;
+    } else {
+      victim.vy = -8.6;
+      victim.y = Math.min(victim.y, -2);
+      victim.knock = f.facing * 7.5;
+    }
   }
   if (!blocked) {
     victim.series = 0;
@@ -1692,7 +1761,7 @@ function drawFlintFrame(f, frame, ghost = false) {
   const scale = frame.scale ?? (striking ? 1.10 : walking ? .97 : .67);
   ctx.save();
   ctx.filter = ghost
-    ? 'contrast(90%) saturate(42%) brightness(112%) blur(1.8px)'
+    ? 'none'
     : 'contrast(94%) saturate(88%) brightness(104%)';
   // Keep the hips on the flight arc as the legs fold up. Release the
   // extra height as the back approaches the floor, even on an aerial KO.
@@ -2339,14 +2408,13 @@ function draw(now) {
     for (const f of poses) {
       if (!f.dashTrail?.length) continue;
       for (const tr of f.dashTrail) {
-        const t = tr.life / 6;
+        const t = tr.life / 4;
         ctx.save();
         ctx.translate(tr.x, g + tr.y);
-        ctx.transform(1, 0, -0.11 * tr.dir, 1, 0, 0);
-        ctx.scale(1.05, 0.99);
+        ctx.transform(1, 0, -0.10 * tr.dir, 1, 0, 0);
+        ctx.scale(1.03, 0.99);
         ctx.translate(-tr.x, -(g + tr.y));
-        ctx.globalAlpha = 0.46 * (t ** 1.35);
-        ctx.filter = 'contrast(90%) saturate(42%) brightness(112%) blur(1.8px)';
+        ctx.globalAlpha = 0.34 * (t ** 1.25);
         drawFighter({ ...f, x: tr.x, y: tr.y, action: tr.action, time: tr.time, facing: tr.facing, dash: null }, true);
         ctx.restore();
       }
@@ -2512,12 +2580,13 @@ function sendGuestInput(force = false) {
 }
 
 function triggerDashDir(f, dir) {
-  if (!f || !running || f.attack || f.stun || f.landingLag || f.y || f.crouch || f.dash) return;
+  if (!f || !running || f.attack || f.stun || f.landingLag || f.y || f.crouch || f.dash || f.knockdown) return;
   const back = dir !== f.facing;
-  f.dash = { dir, ticks: back ? 13 : 14, back };
+  const total = back ? 9 : 10;
+  f.dash = { dir, ticks: total, total, back };
   audio.playDash(back, f.name);
   if (isOnlineHost()) netEvents.push({ e:'dash', back, fighter: f.name });
-  if (back) f.vy = -3.6;
+  f.vy = back ? -3.4 : -3.0;
 }
 
 function tryDash(f, code) {
