@@ -95,7 +95,7 @@ const ROSTER = {
   flint: {
     name:'Патлач', genitive:'Патлача', maxHp:1000, speed:6, blockSpeed:3.7, jump:-14.8,
     thumb:'assets/characters/flint/flint-9000-2.png', rebound:false, cpu:'rushdown', cpuActions:[200,220,250,260],
-    hitReactions:{heavy:5002, lowBlock:151},
+    hitReactions:{heavy:5002, lowBlock:151, crouchLight:5020, crouchHeavy:5022},
     body:{ halfW:78, standH:405, crouchH:255, push:72 },
   },
   brick: {
@@ -126,8 +126,13 @@ const CPU_PROFILES = {
 function cpuTier(){ return (mode==='tournament' && tournament.active) ? Math.min(2, tournament.stage-1) : 1; }
 function cpuCfg(){ return TOURNAMENT.ai[cpuTier()] || TOURNAMENT.ai[1]; }
 
+const LUNGE_ENABLED = false;
 const LUNGE_FRAMES = 14;
 const LUNGE_STEP = 8;
+const PROXY_GUARD_RANGE = 400;
+const FACING_DEADZONE = 32;
+const BACKWALK_FACTOR = 0.84;
+const KO_SLOW_TICKS = 66;
 
 // Read startup, active frames and reach from the same data used by hitBox().
 function cpuMoveData(name, code) {
@@ -423,6 +428,42 @@ const crowd = [
   {x:1285, top:272, bottom:415, radius:43},
   {x:1458, top:370, bottom:464, radius:50},
 ];
+let parkFlashes = [];
+let parkYellowReact = { start: -10, end: -10 };
+let parkJersey3React = { start: -10, end: -10 };
+const PARK_CAMERAS = [
+  // Rear lens coordinates in park world space (park-0-0 drawn at -247, -32).
+  { x: 127, y: 268, period: 4.9, phase: 0.8 },
+  { x: 781, y: 279, period: 6.1, phase: 2.3 },
+  { x: 1191, y: 373, period: 7.3, phase: 4.1 },
+];
+const PARK_LEAF_COLORS = ['#c66c28', '#d99d3b', '#8d4720'];
+function triggerParkFlashes(burst = 1) {
+  if (selectedLocation !== 'park' || reducedMotion.matches) return;
+  const nowSec = performance.now() / 1000;
+  // Stagger spectators independently so they never snap into action together.
+  if (burst >= 3) {
+    parkYellowReact = { start: nowSec + 0.04, end: nowSec + 2.2 };
+    parkJersey3React = { start: nowSec + 0.34, end: nowSec + 2.9 };
+  } else {
+    if (Math.random() < 0.8) {
+      parkYellowReact = { start: nowSec + 0.02, end: nowSec + 0.82 };
+    }
+    if (Math.random() < 0.72) {
+      const delay = 0.24 + Math.random() * 0.22;
+      parkJersey3React = { start: nowSec + delay, end: nowSec + delay + 1.05 };
+    }
+  }
+  if (burst >= 3) {
+    PARK_CAMERAS.forEach((_, idx) => parkFlashes.push({ cam: idx, start: nowSec + idx * 0.14 }));
+  } else {
+    const startIdx = Math.floor(Math.random() * PARK_CAMERAS.length);
+    for (let i = 0; i < burst; i++) {
+      parkFlashes.push({ cam: (startIdx + i) % PARK_CAMERAS.length, start: nowSec + i * 0.12 });
+    }
+  }
+  if (parkFlashes.length > 10) parkFlashes.splice(0, parkFlashes.length - 10);
+}
 const crowdCanvas = document.createElement('canvas');
 crowdCanvas.width = 1280;
 crowdCanvas.height = 210;
@@ -709,7 +750,7 @@ function fighter(name, x, facing) {
     attack:0, connected:false, stun:0, knock:0, block:false, crouch:false, dash:null, rebound:0, series:0, lastHit:-200,
     airKickAt:null, landingLag:0,
     energy:0, cpu:false,
-    prevX:x, walkPhase:0, walkBlend:0, walkDir:1};
+    prevX:x, walkPhase:0, walkBlend:0, walkDir:1, dashTrail:[]};
 }
 
 function reset() {
@@ -728,6 +769,9 @@ function reset() {
   chase = -1;
   cooldown = 0;
   sparks = [];
+  parkFlashes = [];
+  parkYellowReact = { start: -10, end: -10 };
+  parkJersey3React = { start: -10, end: -10 };
   ko = null;
   hitstop = 0;
   lastLeftTap = -99;
@@ -768,14 +812,19 @@ function localInputState() {
 }
 
 function resolveAttackFromState(f, limb, inp) {
+  if (f.name === 'flint' && inp.d && !f.y) {
+    if (limb === 'rp') return 240;
+    if (limb === 'rk') return 245;
+    return null;
+  }
   const forward = (inp.h || 0) === f.facing;
-  if (limb === 'lp') return forward ? 230 : 200;
-  if (limb === 'rp') return ((f.name === 'flint' || f.name === 'brick') && inp.d && !f.y) ? 240 : 220;
+  if (limb === 'lp') return LUNGE_ENABLED && forward ? 230 : 200;
+  if (limb === 'rp') return (f.name === 'brick' && inp.d && !f.y) ? 240 : 220;
   if (limb === 'lk') return 250;
   if (limb === 'rk') {
     const jumping = f.y < 0 || f.vy < 0 || (inp.u && !inp.d);
     if ((f.name === 'flint' || f.name === 'brick') && jumping) return AIR_KICK;
-    if ((f.name === 'flint' || f.name === 'brick') && inp.d && !f.y) return 245;
+    if (f.name === 'brick' && inp.d && !f.y) return 245;
     return inp.d ? 250 : 260;
   }
   return 200;
@@ -786,12 +835,13 @@ function consumeAttack(f, queued, input) {
   const action = resolveAttackFromState(f, queued.limb, input);
   attack(f, action);
   // A missed air kick must not turn into a ground kick on landing.
-  return f.attack === action || action === AIR_KICK ? null : queued;
+  return action === null || f.attack === action || action === AIR_KICK ? null : queued;
 }
 
 function attack(f, action) {
+  if (!action) return;
   const resolved = animations[f.name][action] ? action : 220;
-  const cancelToDash = resolved === 230 && (f.attack === 200 || f.attack === 250) && f.connected;
+  const cancelToDash = LUNGE_ENABLED && resolved === 230 && (f.attack === 200 || f.attack === 250) && f.connected;
   if (f.stun || f.landingLag || (f.attack && !cancelToDash)) return;
   if (resolved === AIR_KICK) {
     if (f.dash || f.airKickAt !== null) return;
@@ -818,19 +868,24 @@ function attack(f, action) {
   if (isOnlineHost()) netEvents.push({ e:'swing', heavy, fighter: f.name });
 }
 
-function inputFromState(f, inp) {
+function inputFromState(f, inp, enemy) {
   const spec = ROSTER[f.name];
   const horizontal = inp.h || 0;
-  f.block = Boolean(inp.blk) || horizontal === -f.facing;
+  const backing = horizontal === -f.facing;
+  const threat = Boolean(enemy && enemy.attack && Math.abs(enemy.x - f.x) <= PROXY_GUARD_RANGE);
+  f.block = Boolean(inp.blk) || (backing && threat);
   f.crouch = Boolean(inp.d) && !f.y;
   if (inp.u && !f.y && !f.crouch) f.vy = spec.jump;
-  if (!f.crouch) f.x += horizontal * (f.block ? spec.blockSpeed : spec.speed);
+  if (!f.crouch) {
+    const moveSpeed = f.block ? spec.blockSpeed : backing ? spec.speed * BACKWALK_FACTOR : spec.speed;
+    f.x += horizontal * moveSpeed;
+  }
   return f.y ? 50 : f.block && (inp.blk || f.crouch) ? (f.crouch ? 131 : 121) :
-    f.crouch ? 11 : horizontal ? (f.block ? 21 : 20) : 0;
+    f.crouch ? 11 : horizontal ? (backing ? 21 : 20) : 0;
 }
 
-function inputPlayer(f) {
-  return inputFromState(f, localInputState());
+function inputPlayer(f, enemy) {
+  return inputFromState(f, localInputState(), enemy);
 }
 
 // Observe even during stun and recovery. Predict from previous attacks only,
@@ -869,7 +924,7 @@ function cpuPickAttack(f, enemy, distance, profile, counter, expected) {
   let total = 0;
   for (const move of Object.values(CPU_MOVES[f.name])) {
     const {code, reach, depth, startup} = move;
-    if (code === 230 ? f.energy < 60 : !spec.cpuActions.includes(code)) continue;
+    if (code === 230 ? (!LUNGE_ENABLED || f.energy < 60) : !spec.cpuActions.includes(code)) continue;
     // CPU launches attacks inside advance(), so time=0 skips the lunge step (13 steps max).
     const travel = code === 230 ? LUNGE_STEP * Math.min(LUNGE_FRAMES - 1, move.end - 2) : 0;
     const gap = distance - reach - body.halfW;
@@ -962,7 +1017,8 @@ function inputCpu(f, enemy) {
 
 function advance(f, enemy, cpu) {
   f.rebound = Math.max(0, f.rebound-1);
-  if (!f.attack && !f.dash) f.facing = enemy.x >= f.x ? 1 : -1;
+  const dxFacing = enemy.x - f.x;
+  if (!f.attack && !f.dash && Math.abs(dxFacing) > FACING_DEADZONE) f.facing = dxFacing > 0 ? 1 : -1;
   if (f.y || f.vy) {
     const wasAir = f.y < 0; const prevVy = f.vy;
     f.y = Math.min(0, f.y + f.vy);
@@ -979,6 +1035,10 @@ function advance(f, enemy, cpu) {
     f.knock *= .78;
     if (Math.abs(f.knock) <= 0.2) f.knock = 0;
   }
+  if (f.dashTrail?.length) {
+    for (const tr of f.dashTrail) tr.life--;
+    while (f.dashTrail.length && f.dashTrail[0].life <= 0) f.dashTrail.shift();
+  }
   if (f.stun) {
     f.dash = null;
     f.stun--;
@@ -990,7 +1050,7 @@ function advance(f, enemy, cpu) {
     f.block = f.crouch = false;
     move(f,44);
   } else if (f.attack) {
-    if (cpu && mode !== 'training' && cpuTier() > 0 && f.connected && f.ai.hit && f.ai.follow &&
+    if (LUNGE_ENABLED && cpu && mode !== 'training' && cpuTier() > 0 && f.connected && f.ai.hit && f.ai.follow &&
         (f.attack === 200 || f.attack === 250) && f.energy >= 60) {
       const lunge = CPU_MOVES[f.name][230];
       const maxRange = lunge.reach + bodyMetrics(enemy).halfW + LUNGE_STEP * Math.min(LUNGE_FRAMES, lunge.end - 1);
@@ -1020,6 +1080,10 @@ function advance(f, enemy, cpu) {
     }
   } else if (f.dash) {
     const spec = ROSTER[f.name];
+    if (!reducedMotion.matches) {
+      f.dashTrail.push({ x: f.x, y: f.y, action: f.dash.back ? 21 : 20, time: f.time, facing: f.facing, dir: f.dash.dir, life: 6 });
+      if (f.dashTrail.length > 5) f.dashTrail.shift();
+    }
     f.x += f.dash.dir * spec.speed * (f.dash.back ? 1.85 : 2.15);
     f.dash.ticks--;
     f.block = false;
@@ -1031,7 +1095,7 @@ function advance(f, enemy, cpu) {
       move(f, f.dash.back ? 21 : 20);
     }
   } else {
-    const next = cpu ? inputCpu(f,enemy) : (mode === 'online' && f === fighters[1] ? inputFromState(f, remoteInput) : inputPlayer(f));
+    const next = cpu ? inputCpu(f,enemy) : (mode === 'online' && f === fighters[1] ? inputFromState(f, remoteInput, enemy) : inputPlayer(f, enemy));
     if (!f.attack && !f.dash) move(f,next);
   }
   f.time++;
@@ -1122,19 +1186,15 @@ function strike(f, victim, box, action) {
   if (victim.cpu && victim.ai) victim.ai.blocked = blocked;
 
   const [minX, maxX] = currentBounds();
-  if (victim.x <= minX + 4 || victim.x >= maxX - 4) {
-    f.knock = -f.facing * (blocked ? 3.5 : 4.5);
+  const backWall = f.facing > 0 ? victim.x >= maxX - 20 : victim.x <= minX + 20;
+  if (backWall) {
+    f.knock = -f.facing * (blocked ? 3 : 9);
   }
 
   if (!blocked && action === 240 && victim.hp > 0) {
     victim.vy = -8.6;
     victim.y = Math.min(victim.y, -2);
     victim.knock = f.facing * 7.5;
-  }
-  if (!blocked && action === 245 && victim.hp > 0) {
-    victim.vy = -5.2;
-    victim.y = Math.min(victim.y, -2);
-    victim.knock = f.facing * 5;
   }
   if (!blocked) {
     victim.series = 0;
@@ -1148,13 +1208,18 @@ function strike(f, victim, box, action) {
       audio.playChase();
       if (isOnlineHost()) netEvents.push({ e:'chase' });
     }
+    if (typeof triggerParkFlashes === 'function') {
+      if (!victim.hp) triggerParkFlashes(3);
+      else if (hitDamage >= 90) triggerParkFlashes(Math.random() < 0.6 ? 2 : 1);
+    }
   }
   const hitX = (Math.max(box.left, hb.left) + Math.min(box.right, hb.right)) / 2;
   const hitY = (Math.max(box.top, hb.top) + Math.min(box.bottom, hb.bottom)) / 2;
   sparks.push({x:hitX,y:hitY,age:0,blocked});
   audio.playHit(hitDamage >= 90, blocked, victim.name);
   if (isOnlineHost()) netEvents.push({ e:'hit', x:Math.round(hitX), y:Math.round(hitY), heavy:hitDamage >= 90, blocked, fighter: victim.name });
-  hitstop = !victim.hp ? 9 : blocked ? 4 : (hitDamage >= 90 ? 7 : 4);
+  const tier = hitDamage >= 90 ? 2 : hitDamage >= 60 ? 1 : 0;
+  hitstop = !victim.hp ? 14 : blocked ? [4, 6, 8][tier] : [5, 8, 11][tier];
 }
 
 function resetTournamentSession() {
@@ -1507,6 +1572,7 @@ function update() {
       landed: !fly,
       bounced: !fly,
       layTicks: 0,
+      slowTicks: fly ? KO_SLOW_TICKS : 0,
     };
     if (isOnlineHost()) syncAccessibilityLocks();
   }
@@ -1530,13 +1596,13 @@ function transformSprite(scale, facing, flip = '', rotation = 0) {
   if (rotation) ctx.rotate(rotation);
 }
 
-function drawFighter(f) {
+function drawFighter(f, ghost = false) {
   const frame = fighterFrame(f);
   if (frame.key === 'urban-stance') return drawUrbanStance(f, frame);
   if (f.name === 'urban' && f.action >= 120 && f.action <= 151 && frame.key.startsWith('urban-0-9')) {
     return drawUrbanGuard(f, frame);
   }
-  if (f.name === 'flint' && frame.sx != null) return drawFlintFrame(f, frame);
+  if (f.name === 'flint' && frame.sx != null) return drawFlintFrame(f, frame, ghost);
 
   const shake = hitstop > 0 && f.stun ? Math.sin(hitstop * 2.4) * 5 * bodyScale : 0;
   let lift = f.y;
@@ -1618,18 +1684,21 @@ function fighterFrame(f) {
   return frame;
 }
 
-function drawFlintFrame(f, frame) {
+function drawFlintFrame(f, frame, ghost = false) {
   const striking = frame.key === 'flint-punch' || frame.key === 'flint-kick';
   const walking = frame.key === 'flint-step';
   const width = frame.width ?? (striking ? 887 : walking ? 512 : 724);
   const height = frame.height ?? (striking ? 443 : width);
   const scale = frame.scale ?? (striking ? 1.10 : walking ? .97 : .67);
   ctx.save();
-  ctx.filter = 'contrast(94%) saturate(88%) brightness(104%)';
+  ctx.filter = ghost
+    ? 'contrast(90%) saturate(42%) brightness(112%) blur(1.8px)'
+    : 'contrast(94%) saturate(88%) brightness(104%)';
   // Keep the hips on the flight arc as the legs fold up. Release the
   // extra height as the back approaches the floor, even on an aerial KO.
   const tuck = frame === animations.flint[5030][1] ? Math.min(160, -f.y * 1.8) : 0;
-  ctx.translate(f.x, currentGround() + f.y - tuck * artScale * scale);
+  const shake = (!reducedMotion.matches && hitstop > 0 && f.stun) ? Math.sin(hitstop * 2.4) * 5 * bodyScale : 0;
+  ctx.translate(f.x + shake, currentGround() + f.y - tuck * artScale * scale);
   positionAtlasFrame(frame, f.facing, scale, frame.footY ?? 710);
   if (frame.drop != null) window.fightArt.drawFlintVictory(ctx, frame);
   else {
@@ -1855,34 +1924,152 @@ function drawClock() {
 }
 
 function drawParkCrowd(seconds) {
+  const yellow = sprites['park-spectator-yellow'];
+  const jersey3 = sprites['park-spectator-jersey3'];
+  const drawSpec = (spr, sx, sy, w, h, srcH, cx, cy, rx, frameIdx) => {
+    if (!spr?.image?.complete || !spr.image.naturalWidth) return;
+    ctx.save();
+    ctx.fillStyle = 'rgba(18, 13, 8, 0.28)';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.filter = 'brightness(86%) saturate(84%) contrast(94%)';
+    ctx.drawImage(spr.image, frameIdx * 224, 0, 224, srcH, sx, sy, w, h);
+    ctx.restore();
+  };
+  const yReact = !reducedMotion.matches && seconds >= parkYellowReact.start && seconds < parkYellowReact.end;
+  const jReact = !reducedMotion.matches && seconds >= parkJersey3React.start && seconds < parkJersey3React.end;
+  // Distinct idle rhythms so the two never move in sync.
+  const yIdle = (seconds % 4.4) >= 2.9 ? 1 : 0;
+  const jCycle = (seconds + 1.7) % 5.7;
+  const jIdle = (jCycle >= 1.2 && jCycle < 2.1) || (jCycle >= 4.0 && jCycle < 4.7) ? 1 : 0;
+  const yf = reducedMotion.matches ? 0 : yReact ? 2 : yIdle;
+  const jf = reducedMotion.matches ? 0 : jReact ? 2 : jIdle;
+  drawSpec(yellow, 286, 245, 112, 212, 424, 336, 452, 34, yf);
+  drawSpec(jersey3, 387, 216, 112, 238, 476, 433, 449, 32, jf);
   if (reducedMotion.matches) return;
-  const frame = Math.floor(seconds*20);
-  if (frame !== crowdFrame) {
-    crowdFrame = frame;
-    const park = sprites['park-0-0'].image;
-    crowdContext.clearRect(0,0,1280,210);
-    crowd.forEach(({x,top,bottom,radius}, index) => {
-      const time = frame/20;
-      const sway = Math.sin(time*(1.55+index*.13)+index*2.1)*2.1;
-      const nod = Math.sin(time*3.1+index*1.7)*(1+Math.sin(time*.7+index))*.9;
-      const steps = 10;
+  ctx.save();
 
-      // Move the head and shoulders while keeping the edges of each patch fixed.
-      for (let row=0; row<steps; row++) {
-        const start = row/steps;
-        const end = (row+1)/steps;
-        const y = top + (bottom-top)*start;
-        const height = (bottom-top)/steps;
-        const from = y-260 + nod*Math.sin(Math.PI*start);
-        const to = y+height-260 + nod*Math.sin(Math.PI*end);
-        const shift = sway*Math.sin(Math.PI*(start+end)/2);
-        const screenX = x-247;
-        crowdContext.drawImage(park,x-radius,y,radius,height,screenX-radius,from,radius+shift,to-from);
-        crowdContext.drawImage(park,x,y,radius,height,screenX+shift,from,radius-shift,to-from);
-      }
-    });
+  // Soft drifting canopy sunlight and shade pools on the dirt clearing.
+  const pools = [
+    { x: 185, y: 555, rx: 165, ry: 42, color: '255,214,132', a: 0.055, sp: 0.36, ph: 0 },
+    { x: 520, y: 585, rx: 210, ry: 48, color: '20,16,10', a: 0.065, sp: 0.28, ph: 1.7 },
+    { x: 865, y: 560, rx: 190, ry: 44, color: '255,205,120', a: 0.048, sp: 0.33, ph: 3.1 },
+    { x: 1120, y: 610, rx: 155, ry: 38, color: '18,14,9', a: 0.055, sp: 0.25, ph: 4.5 },
+  ];
+  for (const p of pools) {
+    const px = p.x + Math.sin(seconds * p.sp + p.ph) * 20;
+    const py = p.y + Math.cos(seconds * p.sp * 0.7 + p.ph) * 4;
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.scale(1, p.ry / p.rx);
+    const grad = ctx.createRadialGradient(0, 0, p.rx * 0.12, 0, 0, p.rx);
+    grad.addColorStop(0, `rgba(${p.color}, ${p.a})`);
+    grad.addColorStop(1, `rgba(${p.color}, 0)`);
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(0, 0, p.rx, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
   }
-  ctx.drawImage(crowdCanvas,0,228);
+
+  // Swaying sunbeams from top-left behind the tree.
+  ctx.save();
+  ctx.globalCompositeOperation = 'screen';
+  const rays = [
+    { topX: -120, topW: 110, botX: 160, botW: 190, a: 0.062, sp: 0.31, ph: 0.4 },
+    { topX: 40, topW: 85, botX: 350, botW: 150, a: 0.048, sp: 0.27, ph: 2.1 },
+    { topX: 175, topW: 65, botX: 495, botW: 120, a: 0.036, sp: 0.39, ph: 3.8 },
+  ];
+  for (const r of rays) {
+    const sway = Math.sin(seconds * r.sp + r.ph) * 14;
+    const alpha = r.a * (0.72 + 0.28 * Math.sin(seconds * r.sp * 1.4 + r.ph));
+    const grad = ctx.createLinearGradient(r.topX, -32, r.botX + sway, 465);
+    grad.addColorStop(0, `rgba(255, 226, 148, ${(alpha * 1.35).toFixed(3)})`);
+    grad.addColorStop(0.55, `rgba(255, 206, 118, ${alpha.toFixed(3)})`);
+    grad.addColorStop(1, 'rgba(255, 198, 108, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(r.topX, -32);
+    ctx.lineTo(r.topX + r.topW, -32);
+    ctx.lineTo(r.botX + r.botW + sway, 465);
+    ctx.lineTo(r.botX + sway, 465);
+    ctx.closePath();
+    ctx.fill();
+  }
+  // Golden dust motes floating inside the left sunbeams.
+  for (let i = 0; i < 14; i++) {
+    const drift = (seconds * (6 + (i % 4) * 2.2) + i * 37) % 390;
+    const mx = -40 + i * 34 + Math.sin(seconds * (0.55 + (i % 3) * 0.18) + i * 1.9) * 16 + drift * 0.32;
+    const my = 42 + ((i * 53 + drift * 0.85) % 360);
+    const ma = 0.22 + 0.25 * (0.5 + 0.5 * Math.sin(seconds * (1.8 + (i % 5) * 0.35) + i));
+    ctx.fillStyle = `rgba(255, 232, 168, ${ma.toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(mx, my, 1.1 + (i % 2) * 0.7, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // Occasional pair of distant birds crossing the upper clearing between trunks.
+  const birdCycle = seconds % 14;
+  if (birdCycle < 6.5) {
+    for (let i = 0; i < 2; i++) {
+      const bx = 540 + birdCycle * (68 + i * 7) - i * 26;
+      const by = 148 + i * 14 + Math.sin(seconds * 1.4 + i) * 6;
+      const flap = Math.sin(seconds * (8.2 + i * 0.6) + i * 1.7) * 4.2;
+      ctx.strokeStyle = 'rgba(38, 32, 24, 0.44)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(bx - 7, by + flap);
+      ctx.quadraticCurveTo(bx - 3, by - 3, bx, by);
+      ctx.quadraticCurveTo(bx + 3, by - 3, bx + 7, by + flap);
+      ctx.stroke();
+    }
+  }
+
+  // Filming spectators: subtle REC dot and camera flashes.
+  parkFlashes = parkFlashes.filter(fl => seconds - fl.start < 0.26);
+  PARK_CAMERAS.forEach((camPt, idx) => {
+    const recAlpha = 0.3 + 0.4 * (0.5 + 0.5 * Math.sin(seconds * 3.1 + camPt.phase));
+    ctx.fillStyle = `rgba(255, 76, 76, ${recAlpha.toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(camPt.x + 6, camPt.y - 3, 1.25, 0, Math.PI * 2);
+    ctx.fill();
+
+    const idlePhase = (seconds + camPt.phase) % camPt.period;
+    let flash = idlePhase < 0.24 ? (1 - idlePhase / 0.24) ** 2.2 : 0;
+    for (const fl of parkFlashes) {
+      if (fl.cam !== idx) continue;
+      const age = seconds - fl.start;
+      if (age >= 0 && age < 0.24) flash = Math.max(flash, (1 - age / 0.24) ** 2.1);
+    }
+    if (flash > 0.03) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      const r = 24 + (1 - flash) * 18;
+      const grad = ctx.createRadialGradient(camPt.x, camPt.y, 1, camPt.x, camPt.y, r);
+      grad.addColorStop(0, `rgba(255, 255, 248, ${(0.9 * flash).toFixed(3)})`);
+      grad.addColorStop(0.28, `rgba(220, 238, 255, ${(0.52 * flash).toFixed(3)})`);
+      grad.addColorStop(1, 'rgba(220, 238, 255, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(camPt.x, camPt.y, r, 0, Math.PI * 2);
+      ctx.fill();
+
+      const arm = 12 + flash * 14;
+      ctx.strokeStyle = `rgba(255, 255, 250, ${(0.68 * flash).toFixed(3)})`;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(camPt.x - arm, camPt.y);
+      ctx.lineTo(camPt.x + arm, camPt.y);
+      ctx.moveTo(camPt.x, camPt.y - arm * 0.72);
+      ctx.lineTo(camPt.x, camPt.y + arm * 0.72);
+      ctx.stroke();
+      ctx.restore();
+    }
+  });
+
+  ctx.restore();
 }
 
 function drawPenoBoat(seconds) {
@@ -2094,11 +2281,36 @@ function draw(now) {
   for (const layer of overlays) drawSprite(layer.key, layer.x, layer.y);
   const w = loc.world;
   const spanW = w.maxX - w.minX;
-  for(let i=0;i<20;i++) {
-    const x=w.minX+(i*127+ticks*(.9+i%3*.4))%spanW;
-    const y=w.minY+(i*109+ticks*(.43+i%5*.19))%680;
-    ctx.fillStyle=loc.particles[i%2];
-    ctx.fillRect(x,y,5,2);
+  if (selectedLocation === 'park') {
+    const t = reducedMotion.matches ? 0 : now / 1000;
+    for (let i = 0; i < 22; i++) {
+      const fallY = ((i * 109 + t * (28 + (i % 5) * 9)) % 720) + w.minY;
+      const baseX = w.minX + ((i * 137 + t * (22 + (i % 4) * 7)) % spanW);
+      const x = baseX + Math.sin(t * (1.2 + (i % 3) * 0.4) + i * 1.7) * 18;
+      const fade = fallY > 650 ? Math.max(0, 1 - (fallY - 650) / 70) : 1;
+      const spin = t * (1.8 + (i % 4) * 0.55) + i * 2.1;
+      const scaleY = 0.35 + 0.65 * Math.abs(Math.cos(spin));
+      const len = 5.5 + (i % 3) * 1.5;
+      ctx.save();
+      ctx.translate(x, fallY);
+      ctx.rotate(Math.sin(spin * 0.7) * 0.9);
+      ctx.scale(1, scaleY);
+      ctx.globalAlpha = 0.76 * fade;
+      ctx.fillStyle = PARK_LEAF_COLORS[i % PARK_LEAF_COLORS.length];
+      ctx.beginPath();
+      ctx.moveTo(-len, 0);
+      ctx.quadraticCurveTo(0, -len * 0.55, len, 0);
+      ctx.quadraticCurveTo(0, len * 0.55, -len, 0);
+      ctx.fill();
+      ctx.restore();
+    }
+  } else {
+    for(let i=0;i<20;i++) {
+      const x=w.minX+(i*127+ticks*(.9+i%3*.4))%spanW;
+      const y=w.minY+(i*109+ticks*(.43+i%5*.19))%680;
+      ctx.fillStyle=loc.particles[i%2];
+      ctx.fillRect(x,y,5,2);
+    }
   }
   const elapsed=ticks-chase;
   if(loc.hasChase && chase>=0 && elapsed<204) {
@@ -2123,7 +2335,35 @@ function draw(now) {
     ctx.fill();
     ctx.restore();
   }
-  poses.forEach(drawFighter);
+  if (!reducedMotion.matches) {
+    for (const f of poses) {
+      if (!f.dashTrail?.length) continue;
+      for (const tr of f.dashTrail) {
+        const t = tr.life / 6;
+        ctx.save();
+        ctx.translate(tr.x, g + tr.y);
+        ctx.transform(1, 0, -0.11 * tr.dir, 1, 0, 0);
+        ctx.scale(1.05, 0.99);
+        ctx.translate(-tr.x, -(g + tr.y));
+        ctx.globalAlpha = 0.46 * (t ** 1.35);
+        ctx.filter = 'contrast(90%) saturate(42%) brightness(112%) blur(1.8px)';
+        drawFighter({ ...f, x: tr.x, y: tr.y, action: tr.action, time: tr.time, facing: tr.facing, dash: null }, true);
+        ctx.restore();
+      }
+    }
+  }
+  for (const f of poses) {
+    if (!reducedMotion.matches && f.dash) {
+      ctx.save();
+      ctx.translate(f.x, g + f.y);
+      ctx.transform(1, 0, -0.10 * f.dash.dir, 1, 0, 0);
+      ctx.translate(-f.x, -(g + f.y));
+      drawFighter(f);
+      ctx.restore();
+    } else {
+      drawFighter(f);
+    }
+  }
   for(const spark of sparks) {
     const size=20+spark.age*4;
     ctx.strokeStyle=spark.blocked?'#a1c8ff':'#ffce79';
@@ -2361,7 +2601,7 @@ function clearInputs(localOnly = false) {
   lastLeftTap = -99;
   lastRightTap = -99;
   if (!localOnly) {
-    if (fighters) for (const f of fighters) f.dash = null;
+    if (fighters) for (const f of fighters) { f.dash = null; if (f.dashTrail) f.dashTrail.length = 0; }
     remotePending = null;
     remoteInput = { h:0, u:false, d:false, blk:false };
   }
@@ -2449,7 +2689,12 @@ function loop(now) {
           continue;
         }
         if (ko) {
-          updateKo();
+          if (ko.slowTicks > 0) {
+            ko.slowTicks--;
+            if (ko.slowTicks % 3 === 0) updateKo();
+          } else {
+            updateKo();
+          }
           sendHostSnapshot();
           continue;
         }
@@ -3022,6 +3267,7 @@ if (online && onlineLobby) {
             else if (e.e === 'hit') {
               sparks.push({ x: e.x, y: e.y, age: 0, blocked: Boolean(e.blocked) });
               audio.playHit(Boolean(e.heavy), Boolean(e.blocked), e.fighter || null);
+              if (e.heavy && !e.blocked) triggerParkFlashes(2);
             } else if (e.e === 'chase') audio.playChase();
             else if (e.e === 'dash') audio.playDash(Boolean(e.back), e.fighter || null);
             else if (e.e === 'koBounce') audio.playBodyBounce(e.fighter || null);
