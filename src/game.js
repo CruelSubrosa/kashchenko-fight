@@ -95,7 +95,7 @@ const ROSTER = {
   flint: {
     name:'Патлач', genitive:'Патлача', maxHp:1000, speed:6, blockSpeed:3.7, jump:-14.8,
     thumb:'assets/characters/flint/flint-9000-2.png', rebound:false, cpu:'rushdown', cpuActions:[200,220,250,260],
-    hitReactions:{heavy:5002, lowBlock:151},
+    hitReactions:{heavy:5002, lowBlock:151, crouchLight:5020, crouchHeavy:5022},
     body:{ halfW:78, standH:405, crouchH:255, push:72 },
   },
   brick: {
@@ -767,14 +767,18 @@ function localInputState() {
 }
 
 function resolveAttackFromState(f, limb, inp) {
+  if (f.name === 'flint' && inp.d && !f.y) {
+    if (limb === 'rp') return 240;
+    if (limb === 'rk') return 245;
+    return null;
+  }
   const forward = (inp.h || 0) === f.facing;
   if (limb === 'lp') return forward ? 230 : 200;
-  if (limb === 'rp') return (f.name === 'flint' && inp.d && !f.y) ? 240 : 220;
+  if (limb === 'rp') return 220;
   if (limb === 'lk') return 250;
   if (limb === 'rk') {
     const jumping = f.y < 0 || f.vy < 0 || (inp.u && !inp.d);
     if (f.name === 'flint' && jumping) return AIR_KICK;
-    if (f.name === 'flint' && inp.d && !f.y) return 245;
     return inp.d ? 250 : 260;
   }
   return 200;
@@ -785,10 +789,11 @@ function consumeAttack(f, queued, input) {
   const action = resolveAttackFromState(f, queued.limb, input);
   attack(f, action);
   // A missed air kick must not turn into a ground kick on landing.
-  return f.attack === action || action === AIR_KICK ? null : queued;
+  return action === null || f.attack === action || action === AIR_KICK ? null : queued;
 }
 
 function attack(f, action) {
+  if (!action) return;
   const resolved = animations[f.name][action] ? action : 220;
   const cancelToDash = resolved === 230 && (f.attack === 200 || f.attack === 250) && f.connected;
   if (f.stun || f.landingLag || (f.attack && !cancelToDash)) return;
@@ -1111,7 +1116,9 @@ function strike(f, victim, box, action) {
   const reactions = ROSTER[victim.name].hitReactions;
   const reaction = blocked
     ? (victim.crouch && reactions?.lowBlock) || 150
-    : (hitDamage >= 90 && reactions?.heavy) || 5000;
+    : victim.crouch && reactions?.crouchLight
+      ? (hitDamage >= 90 ? reactions.crouchHeavy : reactions.crouchLight)
+      : (hitDamage >= 90 && reactions?.heavy) || 5000;
   move(victim, reaction);
   // Restart animated reactions even on consecutive hits in the same pose.
   if (reactions) victim.time = 0;
@@ -1128,11 +1135,6 @@ function strike(f, victim, box, action) {
     victim.vy = -8.6;
     victim.y = Math.min(victim.y, -2);
     victim.knock = f.facing * 7.5;
-  }
-  if (!blocked && action === 245 && victim.hp > 0) {
-    victim.vy = -5.2;
-    victim.y = Math.min(victim.y, -2);
-    victim.knock = f.facing * 5;
   }
   if (!blocked) {
     victim.series = 0;
