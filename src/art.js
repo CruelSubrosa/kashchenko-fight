@@ -676,9 +676,207 @@ window.fightArt.sprites['urban-guard-base'] = {
     pose(falling,5), ...maslo[5150]];
 }
 
+// Ozon (brick) sprite-sheet animations matching Patlach 1.0 parity.
+{
+  const { sprites, animations: { brick } } = window.fightArt;
+
+  // 3-frame upright stance (LOW -> MID -> HIGH -> MID) with breathing nod.
+  sprites['brick-stance'] = {
+    url: 'assets/characters/brick/brick-stance.png', w: 2172, h: 724, x: 0, y: 0
+  };
+  brick[0] = [
+    [0, 369, 14], [724, 369, 10], [1448, 369, 14], [724, 369, 10]
+  ].map(([sx, centerX, time]) => ({
+    key: 'brick-stance', sx, sy: 0, width: 724, height: 724,
+    scale: .716, centerX, footY: 709, time, x: 0, y: 0, flip: '', box: null
+  }));
+
+  // 6-frame walk cycle (back walk reverses it).
+  sprites['brick-step'] = {
+    url: 'assets/characters/brick/brick-step.png', w: 1536, h: 1024, x: 0, y: 0
+  };
+  brick[20] = [
+    [0, 0, 257, 491, 8], [512, 0, 274, 491, 9], [1024, 0, 236, 491, 9],
+    [0, 512, 270, 491, 8], [512, 512, 273, 491, 9], [1024, 512, 240, 491, 9]
+  ].map(([sx, sy, centerX, footY, time]) => ({
+    key: 'brick-step', sx, sy, width: 512, height: 512,
+    scale: 1.042, centerX, footY, time, x: 0, y: 0, flip: '', box: null
+  }));
+  brick[21] = [...brick[20]].reverse();
+
+  // 3-frame one-knee crouch (half crouch -> dropping knee -> hold).
+  sprites['brick-crouch'] = {
+    url: 'assets/characters/brick/brick-crouch.png', w: 2172, h: 724, x: 0, y: 0
+  };
+  const crouch = (sx, time) => ({
+    key: 'brick-crouch', sx, sy: 0, width: 724, height: 724,
+    scale: .75, centerX: 362, footY: 708, time, x: 0, y: 0, flip: '', box: null
+  });
+  brick[10] = brick[11] = [crouch(0, 4), crouch(724, 4), crouch(1448, -1)];
+  brick[12] = [crouch(724, 4), crouch(0, 4)];
+
+  // Zangief-inspired 4-frame jump arc (launch -> gather -> apex -> land).
+  sprites['brick-jump'] = {
+    url: 'assets/characters/brick/brick-jump.png', w: 1260, h: 1220, x: 0, y: 0
+  };
+  const jmp = (sx, sy, centerX, time) => ({
+    key: 'brick-jump', sx, sy, width: 630, height: 610,
+    scale: .94, centerX, footY: 591, time, x: 0, y: 0, flip: '', box: null
+  });
+  brick[40] = [crouch(0, -1)];
+  for (const c of [41, 42, 43, 50, 51, 52]) brick[c] = [jmp(0, 0, 325, 10), jmp(630, 0, 302, 14), jmp(0, 610, 302, -1)];
+  for (const c of [44, 45, 46, 47]) brick[c] = [jmp(630, 610, 297, 6), crouch(0, 4)];
+
+  // 3-frame flying jump kick (650).
+  sprites['brick-air-kick'] = {
+    url: 'assets/characters/brick/brick-air-kick.png', w: 1332, h: 500, x: 0, y: 0
+  };
+  const airK = (sx, width, centerX, time, box = null) => ({
+    key: 'brick-air-kick', sx, sy: 0, width, height: 500,
+    scale: .96, centerX, footY: 480, time, x: 0, y: 0, flip: '', box
+  });
+  brick[650] = [airK(0, 316, 148, 5), airK(316, 576, 223, 12, [115, -160, 315, -8]), airK(892, 440, 203, 6)];
+
+  // 2x2 guard sheet (stand block, stand recoil, crouch block, crouch recoil).
+  sprites['brick-guard'] = {
+    url: 'assets/characters/brick/brick-guard.png', w: 1024, h: 1024, x: 0, y: 0
+  };
+  const gStand = (col, time = -1) => ({
+    key: 'brick-guard', sx: col * 512, sy: 0, width: 512, height: 512,
+    scale: 1.029, centerX: 261, footY: 496, time, x: 0, y: 0, flip: '', box: null
+  });
+  const gCrouch = (col, time = -1) => ({
+    key: 'brick-guard', sx: col * 512, sy: 512, width: 512, height: 512,
+    scale: .983, centerX: col ? 260 : 261, footY: 496, time, x: 0, y: 0, flip: '', box: null
+  });
+  const fromStand = { ...brick[0][2], time: 3 };
+  const fromCrouch = crouch(1448, 3);
+  brick[120] = brick[121] = brick[140] = brick[141] = [fromStand, gStand(0)];
+  brick[122] = brick[142] = [{ ...fromStand, time: 4 }];
+  brick[130] = brick[131] = [fromCrouch, gCrouch(0)];
+  brick[132] = [{ ...fromCrouch, time: 4 }];
+  brick[150] = [gStand(1, 5), gStand(0)];
+  brick[151] = [gCrouch(1, 5), gCrouch(0)];
+
+  // 2x2 standing punches (200 quick jab, 220 Zangief-inspired heavy cross).
+  sprites['brick-punch'] = {
+    url: 'assets/characters/brick/brick-punch.png', w: 792, h: 744, x: 0, y: 0
+  };
+  const pn = (col, row, centerX, time, box = null) => ({
+    key: 'brick-punch', sx: col * 396, sy: row * 372, width: 396, height: 372,
+    scale: 1.432, centerX, footY: 360, time, x: 0, y: 0, flip: '', box
+  });
+  brick[200] = [pn(0, 0, 202, 4), pn(1, 0, 169, 6, [60, -408, 258, -328]), pn(0, 0, 202, 3), { ...brick[0][0], time: 4 }];
+  brick[220] = [pn(0, 1, 196, 8), pn(1, 1, 160, 7, [60, -388, 322, -312]), pn(0, 1, 196, 4), { ...brick[0][0], time: 4 }];
+
+  // 2x2 crouch uppercut (240).
+  sprites['brick-uppercut'] = {
+    url: 'assets/characters/brick/brick-uppercut.png', w: 1024, h: 1024, x: 0, y: 0
+  };
+  const up = (col, row, centerX, time, box = null) => ({
+    key: 'brick-uppercut', sx: col * 512, sy: row * 512, width: 512, height: 512,
+    scale: 1.16, centerX, footY: 496, time, x: 0, y: 0, flip: '', box
+  });
+  brick[240] = [
+    up(0, 0, 247, 7),
+    up(1, 0, 230, 4, [60, -455, 240, -210]),
+    up(0, 1, 210, 8, [65, -565, 225, -180]),
+    up(1, 1, 225, 6),
+    { ...brick[0][0], time: 6 }
+  ];
+
+  // 2x2 low sweep (245, down+X).
+  sprites['brick-sweep'] = {
+    url: 'assets/characters/brick/brick-sweep.png', w: 916, h: 728, x: 0, y: 0
+  };
+  const sw = (col, row, centerX, time, box = null) => ({
+    key: 'brick-sweep', sx: col * 458, sy: row * 364, width: 458, height: 364,
+    scale: 1.22, centerX, footY: 352, time, x: 0, y: 0, flip: '', box
+  });
+  brick[245] = [sw(0, 0, 215, 6), sw(1, 0, 235, 5), sw(0, 1, 185, 9, [75, -145, 322, -18]), sw(1, 1, 195, 7), { ...brick[0][0], time: 5 }];
+
+  // Close bent-knee strike (250, Z).
+  sprites['brick-low-kick'] = {
+    url: 'assets/characters/brick/brick-low-kick.png', w: 1222, h: 640, x: 0, y: 0
+  };
+  const lk = (sx, width, centerX, time, box = null) => ({
+    key: 'brick-low-kick', sx, sy: 0, width, height: 640,
+    scale: .83, centerX, footY: 630, time, x: 0, y: 0, flip: '', box
+  });
+  brick[250] = [lk(0, 466, 250, 5), lk(466, 408, 164, 7, [75, -345, 215, -200]), lk(874, 348, 189, 5), { ...brick[0][0], time: 4 }];
+
+  // Smooth Zangief Z[220] heavy side kick (260, X) with hip-pivot transitions.
+  sprites['brick-heavy-kick'] = {
+    url: 'assets/characters/brick/brick-heavy-kick.png', w: 736, h: 728, x: 0, y: 0
+  };
+  const hk = (col, row, centerX, time, box = null) => ({
+    key: 'brick-heavy-kick', sx: col * 368, sy: row * 364, width: 368, height: 364,
+    scale: 1.494, centerX, footY: 352, time, x: 0, y: 0, flip: '', box
+  });
+  brick[260] = [hk(0, 0, 195, 4), hk(1, 0, 185, 4), hk(0, 1, 132, 7, [55, -330, 336, -235]), hk(1, 0, 185, 4), hk(1, 1, 182, 4), { ...brick[0][0], time: 5 }];
+
+  // Standing hit reactions (5000 light, 5002 heavy -> stagger -> recover).
+  sprites['brick-hit'] = {
+    url: 'assets/characters/brick/brick-hit.png', w: 792, h: 976, x: 0, y: 0
+  };
+  const hit = (col, row, centerX, time) => ({
+    key: 'brick-hit', sx: col * 396, sy: row * 488, width: 396, height: 488,
+    scale: 1.08, centerX, footY: 476, time, x: 0, y: 0, flip: '', box: null
+  });
+  brick[5000] = [hit(0, 0, 203, 5), hit(1, 0, 203, -1)];
+  brick[5002] = [hit(0, 1, 218, 3), hit(1, 1, 202, 5), hit(1, 0, 203, -1)];
+
+  // Crouch hit reactions (5020 light, 5022 heavy -> light).
+  sprites['brick-crouch-hit'] = {
+    url: 'assets/characters/brick/brick-crouch-hit.png', w: 1158, h: 626, x: 0, y: 0
+  };
+  const chLight = {
+    key: 'brick-crouch-hit', sx: 0, sy: 0, width: 528, height: 626,
+    scale: .703, centerX: 309, footY: 616, time: -1, x: 0, y: 0, flip: '', box: null
+  };
+  const chHeavy = {
+    key: 'brick-crouch-hit', sx: 528, sy: 0, width: 630, height: 626,
+    scale: .703, centerX: 350, footY: 616, time: 9, x: 0, y: 0, flip: '', box: null
+  };
+  brick[5020] = [chLight];
+  brick[5022] = [chHeavy, chLight];
+
+  // Zangief-based knockdown arc (5030 launch/fall, 5150 slam/bounce/flat KO).
+  sprites['brick-knockdown'] = {
+    url: 'assets/characters/brick/brick-knockdown.png', w: 1182, h: 636, x: 0, y: 0
+  };
+  const kd = (col, row, centerX, time) => ({
+    key: 'brick-knockdown', sx: col * 394, sy: row * 318, width: 394, height: 318,
+    scale: 1.356, centerX, footY: 306, time, x: 0, y: 0, flip: '', box: null
+  });
+  brick[5030] = [kd(0, 0, 205, 16), kd(1, 0, 179, -1)];
+  brick[5150] = [kd(2, 0, 202, 5), kd(0, 1, 194, 8), kd(1, 1, 195, -1)];
+
+  // Meme victory (180/181): windup -> whiff -> slip -> crash -> get up -> teary salute.
+  sprites['brick-victory'] = {
+    url: 'assets/characters/brick/brick-victory.png', w: 1200, h: 748, x: 0, y: 0
+  };
+  const win = (col, row, centerX, time) => ({
+    key: 'brick-victory', sx: col * 400, sy: row * 374, width: 400, height: 374,
+    scale: 1.434, centerX, footY: 362, time, x: 0, y: 0, flip: '', box: null
+  });
+  brick[180] = brick[181] = [
+    { ...brick[0][0], time: 10 },
+    win(0, 0, 204, 16),
+    win(1, 0, 206, 14),
+    win(2, 0, 191, 12),
+    win(0, 1, 211, 34),
+    crouch(1448, 12),
+    crouch(724, 10),
+    crouch(0, 10),
+    win(1, 1, 205, -1)
+  ];
+}
+
 // Superseded single poses in the original manifest. Keep flint-0-15 for the victory compositor.
 for (const key of [
   'flint-0-2', 'flint-0-4', 'flint-0-6', 'flint-0-7', 'flint-0-8', 'flint-0-11',
+  'brick-idle-1', 'brick-idle-2',
   'urban-0-2', 'urban-0-4', 'urban-0-7', 'urban-0-8', 'urban-0-11', 'urban-idle-1', 'urban-idle-2',
 ]) delete window.fightArt.sprites[key];
 
