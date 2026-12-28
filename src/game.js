@@ -100,8 +100,9 @@ const ROSTER = {
   },
   brick: {
     name:'Озон', genitive:'Озона', maxHp:1000, speed:5.8, blockSpeed:3.5, jump:-14.2,
-    thumb:'assets/characters/brick/brick-9000-2.png', rebound:true, cpu:'turtle', cpuActions:[200,220,250],
-    body:{ halfW:88, standH:412, crouchH:260, push:80 },
+    thumb:'assets/characters/brick/brick-9000-2.png', rebound:true, cpu:'turtle', cpuActions:[200,220,250,260],
+    hitReactions:{heavy:5002, lowBlock:151, crouchLight:5020, crouchHeavy:5022},
+    body:{ halfW:82, standH:410, crouchH:258, push:75 },
   },
   urban: {
     name:'Урбан', genitive:'Урбана', maxHp:1100, speed:5.2, blockSpeed:3.3, jump:-13.5,
@@ -818,11 +819,12 @@ function resolveAttackFromState(f, limb, inp) {
   }
   const forward = (inp.h || 0) === f.facing;
   if (limb === 'lp') return LUNGE_ENABLED && forward ? 230 : 200;
-  if (limb === 'rp') return 220;
+  if (limb === 'rp') return (f.name === 'brick' && inp.d && !f.y) ? 240 : 220;
   if (limb === 'lk') return 250;
   if (limb === 'rk') {
     const jumping = f.y < 0 || f.vy < 0 || (inp.u && !inp.d);
-    if (f.name === 'flint' && jumping) return AIR_KICK;
+    if ((f.name === 'flint' || f.name === 'brick') && jumping) return AIR_KICK;
+    if (f.name === 'brick' && inp.d && !f.y) return 245;
     return inp.d ? 250 : 260;
   }
   return 200;
@@ -1174,9 +1176,8 @@ function strike(f, victim, box, action) {
   const reactions = ROSTER[victim.name].hitReactions;
   const reaction = blocked
     ? (victim.crouch && reactions?.lowBlock) || 150
-    : victim.crouch && reactions?.crouchLight
-      ? (hitDamage >= 90 ? reactions.crouchHeavy : reactions.crouchLight)
-      : (hitDamage >= 90 && reactions?.heavy) || 5000;
+    : (victim.crouch && (hitDamage >= 90 ? reactions?.crouchHeavy : reactions?.crouchLight)) ||
+      (hitDamage >= 90 && reactions?.heavy) || 5000;
   move(victim, reaction);
   // Restart animated reactions even on consecutive hits in the same pose.
   if (reactions) victim.time = 0;
@@ -1560,7 +1561,7 @@ function update() {
       loser.y = 0;
       loser.vy = 0;
       move(loser, 5150);
-      if (loser.name === 'flint') loser.time = 13;
+      if (loser.name === 'flint' || loser.name === 'brick') loser.time = 13;
       move(winner, 180);
     }
     ko = {
@@ -1649,7 +1650,10 @@ function fighterFrame(f) {
     } else if (f.action === 121 && f.previousAction === 150) frame = poses[121].at(-1);
   }
   // Visual transitions only. Input, collisions and jump physics stay immediate.
-  if (f.name === 'flint' && !f.attack && !f.stun) {
+  if ((f.name === 'flint' || f.name === 'brick') && !f.attack && !f.stun && f.action === 5030 && f.time === 0) {
+    // The final blow freezes on contact before the first physics step.
+    frame = animations[f.name][5002][0];
+  } else if (f.name === 'flint' && !f.attack && !f.stun) {
     if (f.action === 5030 && f.time === 0) {
       // The final blow freezes on contact before the first physics step.
       frame = animations.flint[5002][0];
@@ -1670,8 +1674,8 @@ function fighterFrame(f) {
     }
   }
   // CPU guard and blocked hits can use the standing action while crouched.
-  if (f.name === 'flint' && f.crouch && (f.action === 150 || f.action === 121)) {
-    frame = animations.flint[131].at(-1);
+  if ((f.name === 'flint' || f.name === 'brick') && f.crouch && (f.action === 150 || f.action === 121)) {
+    frame = animations[f.name][131].at(-1);
   }
   if (f.name === 'urban' && !f.attack && !f.stun && !f.dash && !f.y) {
     const grounded = f.action === 0 || f.action === 20 || f.action === 21;
