@@ -588,6 +588,159 @@ window.fightArt.sprites['urban-guard-base'] = {
   url:'assets/characters/urban/urban-guard-base.png', w:1093, h:1439, x:0, y:0
 };
 
+// Urban's 3-frame E. Honda-inspired sumo crouch (drop -> low -> deep hold).
+window.fightArt.sprites['urban-crouch'] = {
+  url: 'assets/characters/urban/urban-crouch.png', w: 1380, h: 530, x: 0, y: 0
+};
+{
+  const { urban } = window.fightArt.animations;
+  const cr = (col, centerX, time) => ({
+    key: 'urban-crouch', sx: col * 460, sy: 0, width: 460, height: 530,
+    scale: 0.884, centerX, footY: 518, time, x: 0, y: 0, flip: '', box: null
+  });
+  urban[10] = urban[11] = [cr(0, 222, 3), cr(1, 223, 4), cr(2, 223, -1)];
+  urban[12] = [cr(1, 223, 4), cr(0, 222, 3)];
+}
+
+// Urban's 3-frame E. Honda-inspired flying jump kick (tuck -> chamber -> kick -> chamber).
+window.fightArt.sprites['urban-air-kick'] = {
+  url: 'assets/characters/urban/urban-air-kick.png', w: 1211, h: 480, x: 0, y: 0
+};
+{
+  const { urban } = window.fightArt.animations;
+  const ak = (sx, width, centerX, time, box = null) => ({
+    key: 'urban-air-kick', sx, sy: 0, width, height: 480,
+    scale: 0.92, centerX, footY: 465, time, x: 0, y: 0, flip: '', box
+  });
+  urban[650] = [
+    ak(0, 348, 147, 3),
+    ak(348, 356, 136, 3),
+    ak(704, 507, 204, 12, [95, -270, 290, -105]),
+    ak(348, 356, 136, 5)
+  ];
+}
+
+// Urban's 2x2 rising sumo uppercut (240, down+S): coil -> launch -> peak -> recover.
+window.fightArt.sprites['urban-uppercut'] = {
+  url: 'assets/characters/urban/urban-uppercut.png', w: 760, h: 760, x: 0, y: 0
+};
+{
+  const { urban } = window.fightArt.animations;
+  const up = (col, row, centerX, time, box = null) => ({
+    key: 'urban-uppercut', sx: col * 380, sy: row * 380, width: 380, height: 380,
+    scale: 1.36, centerX, footY: 368, time, x: 0, y: 0, flip: '', box
+  });
+  urban[240] = [
+    up(0, 0, 162, 5),
+    up(1, 0, 160, 4, [65, -390, 225, -180]),
+    up(0, 1, 160, 9, [75, -520, 220, -230]),
+    up(1, 0, 160, 4),
+    up(1, 1, 162, 6)
+  ];
+}
+
+// Draw Urban's kick poses at their native proportions, with the planted foot anchored.
+Object.assign(window.fightArt.sprites['urban-rk-0'], { w:403, h:508, x:175, y:506 });
+Object.assign(window.fightArt.sprites['urban-rk-1'], { w:521, h:518, x:177, y:516 });
+// Align heavy kick (X) hitbox with the extended shin and bare foot instead of the shorts.
+window.fightArt.animations.urban[260][1].box = [110, -335, 344, -245];
+
+// Urban's 3-frame E. Honda-inspired low kick (250, Z): coil -> H[240,2] proportional kick -> recover.
+window.fightArt.sprites['urban-low-kick'] = {
+  url: 'assets/characters/urban/urban-low-kick.png', w: 1497, h: 500, x: 0, y: 0
+};
+{
+  const { urban } = window.fightArt.animations;
+  const lk = (sx, width, centerX, time, box = null) => ({
+    key: 'urban-low-kick', sx, sy: 0, width, height: 500,
+    scale: 0.94, centerX, footY: 488, time, x: 0, y: 0, flip: '', box
+  });
+  urban[250] = [
+    lk(0, 440, 207, 5),
+    lk(440, 617, 250, 9, [130, -300, 330, -195]),
+    lk(0, 440, 207, 4),
+    lk(1057, 440, 207, 7)
+  ];
+}
+
+// Urban's 2x2 E. Honda-inspired standing hit reactions (5000 light, 5002 heavy).
+window.fightArt.sprites['urban-hit'] = {
+  url: 'assets/characters/urban/urban-hit.png', w: 720, h: 720, x: 0, y: 0
+};
+{
+  const { urban } = window.fightArt.animations;
+  const hit = (col, row, centerX, time) => ({
+    key: 'urban-hit', sx: col * 360, sy: row * 360, width: 360, height: 360,
+    scale: 1.40, centerX, footY: 348, time, x: 0, y: 0, flip: '', box: null
+  });
+  urban[5000] = [hit(0, 0, 161, 5), hit(1, 0, 163, -1)];
+  urban[5002] = [hit(0, 1, 169, 4), hit(1, 1, 197, 6), hit(1, 0, 163, -1)];
+}
+
+// Urban's 1x2 E. Honda-inspired crouch hit reactions (5020 light, 5022 heavy -> light).
+window.fightArt.sprites['urban-crouch-hit'] = {
+  url: 'assets/characters/urban/urban-crouch-hit.png', w: 1320, h: 610, x: 0, y: 0
+};
+{
+  const { urban } = window.fightArt.animations;
+  const chit = (col, centerX, time) => ({
+    key: 'urban-crouch-hit', sx: col * 660, sy: 0, width: 660, height: 610,
+    scale: 0.65, centerX, footY: 598, time, x: 0, y: 0, flip: '', box: null
+  });
+  urban[5020] = [chit(0, 296, -1)];
+  urban[5022] = [chit(1, 355, 9), chit(0, 296, -1)];
+}
+
+// Urban's 3x2 E. Honda-inspired knockdown arc (5030 air, 5150 slam/bounce/flat KO).
+window.fightArt.sprites['urban-knockdown'] = {
+  url: 'assets/characters/urban/urban-knockdown.png', w: 1200, h: 720, x: 0, y: 0
+};
+{
+  const { urban } = window.fightArt.animations;
+  const kd = (col, row, centerX, time) => ({
+    key: 'urban-knockdown', sx: col * 400, sy: row * 360, width: 400, height: 360,
+    scale: 1.38, centerX, footY: 348, time, x: 0, y: 0, flip: '', box: null
+  });
+  urban[5030] = [kd(0, 0, 200, 14), kd(1, 0, 200, -1)];
+  urban[5150] = [kd(2, 0, 200, 5), kd(0, 1, 200, 8), kd(1, 1, 200, -1)];
+}
+
+// Urban's Zangief-inspired get-up (5120): push up -> low tripod -> existing urban-crouch rise.
+window.fightArt.sprites['urban-getup'] = {
+  url: 'assets/characters/urban/urban-getup.png', w: 1360, h: 500, x: 0, y: 0
+};
+{
+  const { urban } = window.fightArt.animations;
+  const up = (col, centerX, time) => ({
+    key: 'urban-getup', sx: col * 680, sy: 0, width: 680, height: 500,
+    scale: 0.72, centerX, footY: 488, time, x: 0, y: 0, flip: '', box: null
+  });
+  const rise = (col, centerX, time) => ({
+    key: 'urban-crouch', sx: col * 460, sy: 0, width: 460, height: 530,
+    scale: 0.884, centerX, footY: 518, time, x: 0, y: 0, flip: '', box: null
+  });
+  urban[5120] = [up(0, 340, 8), up(1, 340, 8), rise(2, 223, 6), rise(1, 223, 5), rise(0, 222, 5)];
+}
+
+// Urban's ОбАлодя victory (180/181, V): pull out -> raise -> horizontal chug -> lower -> deadpan stare.
+window.fightArt.sprites['urban-victory'] = {
+  url: 'assets/characters/urban/urban-victory.png', w: 1020, h: 1130, x: 0, y: 0
+};
+{
+  const { urban } = window.fightArt.animations;
+  const win = (col, row, time) => ({
+    key: 'urban-victory', sx: col * 510, sy: row * 565, width: 510, height: 565,
+    scale: 0.96, centerX: 240, footY: 548, time, x: 0, y: 0, flip: '', box: null
+  });
+  urban[180] = urban[181] = [
+    win(0, 0, 18),
+    win(1, 0, 10),
+    win(0, 1, 38),
+    win(1, 0, 9),
+    win(1, 1, -1)
+  ];
+}
+
 // Maslach. Crop in sheet pixels and anchor each pose at the floor under the hips.
 {
   const { sprites, animations: { maslo } } = window.fightArt;
