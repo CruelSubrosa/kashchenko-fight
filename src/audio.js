@@ -2,6 +2,8 @@
 
 window.fightAudio = (() => {
   const MUTE_KEY = 'kashchenko_muted_v1';
+  // Master output lowered 15% globally from 0.88 -> 0.748 (covers all buses: ambient, FX, story, bonus, Arkhangel).
+  const MASTER_VOLUME = 0.88 * 0.85;
   let ctx = null;
   let master = null;
   let ambientGain = null;
@@ -505,7 +507,7 @@ window.fightAudio = (() => {
     const now = ctx.currentTime;
     const active = !muted && !document.hidden;
     master.gain.cancelScheduledValues(now);
-    master.gain.setTargetAtTime(active ? 0.88 : 0, now, 0.08);
+    master.gain.setTargetAtTime(active ? MASTER_VOLUME : 0, now, 0.08);
     // Only the selected stage may be audible, including during menu transitions.
     for (const [id, bus, volume] of [
       ['park', parkGain, 0.85], ['peno', penoGain, 0.95],
@@ -514,7 +516,19 @@ window.fightAudio = (() => {
       bus.gain.cancelScheduledValues(now);
       bus.gain.setValueAtTime(ambientActive && locationId === id ? volume : 0, now);
     }
+    if (crowdBoost && (!ambientActive || locationId !== 'park')) {
+      crowdBoost.gain.cancelScheduledValues(now);
+      crowdBoost.gain.setValueAtTime(0.095, now);
+    }
     ambientGain.gain.setTargetAtTime(ambientActive ? 1 : 0, now, 0.08);
+    if (active && ctx.state === 'running') {
+      if (arkhangelActive && !arkhangelNodes.length) startArkhangelNodes();
+      if (pendingStoryScene) {
+        const nextScene = pendingStoryScene;
+        pendingStoryScene = null;
+        playStorySceneNow(nextScene, now);
+      }
+    }
   }
 
   function unlock() {
@@ -556,8 +570,58 @@ window.fightAudio = (() => {
   document.addEventListener('visibilitychange', syncMix);
 
   let storyScene = null;
+  let pendingStoryScene = null;
   let storyNodes = [];
   let storyTimers = [];
+  let arkhangelNodes = [];
+  let arkhangelActive = false;
+
+  function playStorySceneNow(scene, now) {
+    if ((scene === 'lake' || scene === 'city') && scene === storyScene) return;
+    stopStoryNodes();
+    if (scene === 'lake') startLake(now);
+    else if (scene === 'city') startCity(now);
+    else if (scene === 'sting1') startSting1(now);
+    else if (scene === 'sting2') startSting2(now);
+  }
+
+  function stopArkhangelNodes() {
+    arkhangelNodes.forEach(n => {
+      try { n.stop && n.stop(); } catch {}
+      try { n.disconnect && n.disconnect(); } catch {}
+    });
+    arkhangelNodes = [];
+  }
+
+  function startArkhangelNodes() {
+    if (!ctx || ctx.state !== 'running' || muted || arkhangelNodes.length) return;
+    const now = ctx.currentTime;
+    // Soft twilight air over calm lake (breathing lowpass pink noise)
+    const src = makeLoop(pinkBuf, 0.3);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = 285;
+    const lfo = ctx.createOscillator();
+    const lfoGain = ctx.createGain();
+    lfo.frequency.value = 0.11;
+    lfoGain.gain.value = 75;
+    lfo.connect(lfoGain).connect(lp.frequency);
+    lfo.start(now);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0005, now);
+    g.gain.linearRampToValueAtTime(0.095, now + 0.9);
+    src.connect(lp).connect(g).connect(fxGain);
+
+    // Very faint cool breeze shimmer above water
+    const airSrc = makeLoop(pinkBuf, 1.9);
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass'; bp.frequency.value = 620; bp.Q.value = 0.9;
+    const ag = ctx.createGain();
+    ag.gain.setValueAtTime(0.0005, now);
+    ag.gain.linearRampToValueAtTime(0.026, now + 1.1);
+    airSrc.connect(bp).connect(ag).connect(fxGain);
+
+    arkhangelNodes.push(src, lp, lfo, lfoGain, g, airSrc, bp, ag);
+  }
 
   function stopStoryNodes() {
     storyTimers.forEach(t => clearInterval(t));
@@ -572,6 +636,7 @@ window.fightAudio = (() => {
 
   function startLake(now) {
     storyScene = 'lake';
+    // Gentle lake water & forest breeze: pink noise through breathing lowpass
     const src = makeLoop(pinkBuf, 0);
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass'; lp.frequency.value = 380;
@@ -586,8 +651,9 @@ window.fightAudio = (() => {
     g.gain.linearRampToValueAtTime(0.18, now + 0.35);
     src.connect(lp).connect(g).connect(fxGain);
     storyNodes.push(src, lp, lfo, lfoGain, g);
+    // Immediate soft chirp + periodic distant forest bird
     const playChirp = (t) => {
-      if (!ctx || ctx.state !== 'running' || muted) return;
+      if (!isActiveAudio()) return;
       const osc = ctx.createOscillator();
       const og = ctx.createGain();
       osc.type = 'sine';
@@ -609,6 +675,7 @@ window.fightAudio = (() => {
 
   function startCity(now) {
     storyScene = 'city';
+    // Muffled city hum
     const src = makeLoop(pinkBuf, 0.7);
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass'; lp.frequency.value = 250;
@@ -617,6 +684,7 @@ window.fightAudio = (() => {
     g.gain.linearRampToValueAtTime(0.22, now + 0.25);
     src.connect(lp).connect(g).connect(fxGain);
     storyNodes.push(src, lp, g);
+    // Continuous muffled distant police siren starting immediately
     const sOsc = ctx.createOscillator();
     const sLfo = ctx.createOscillator();
     const sLfoGain = ctx.createGain();
@@ -661,6 +729,7 @@ window.fightAudio = (() => {
 
   function startSting1(now) {
     storyScene = 'sting1';
+    // Dramatic "ТУМ!"
     playBassChord(now, [55, 110, 165], 0.65, 0.24, 900, 160);
     const sub = ctx.createOscillator();
     const sg = ctx.createGain();
@@ -677,6 +746,7 @@ window.fightAudio = (() => {
 
   function startSting2(now) {
     storyScene = 'sting2';
+    // Iconic "ТУУУМ — ту-дуум!"
     playBassChord(now, [41.2, 82.4, 123.5], 0.62, 0.23, 1200, 220);
     playBassChord(now + 0.64, [49.0, 98.0, 146.8], 0.20, 0.19, 950, 260);
     playBassChord(now + 0.86, [41.2, 82.4, 123.5, 164.8], 1.15, 0.26, 1500, 200);
@@ -831,6 +901,50 @@ window.fightAudio = (() => {
       noiseLayer(now + 0.11, dest, { buf: 'pink', type: 'bandpass', q: 0.9, f0: 700, a: 0.004, d: 0.05, peak: 0.03 });
       noiseLayer(now + 0.22, dest, { buf: 'pink', type: 'bandpass', q: 0.9, f0: 640, a: 0.004, d: 0.05, peak: 0.028 });
     },
+    playMetalHit(heavy = false) {
+      if (!isActiveAudio()) return;
+      const now = ctx.currentTime;
+      const dest = fxPan() || fxGain;
+      toneLayer(now, dest, { type: 'triangle', f0: 190, f1: 75, a: 0.004, d: 0.18, sweep: 0.14, peak: heavy ? 0.12 : 0.08 });
+      noiseLayer(now, dest, { buf: 'white', type: 'bandpass', q: 1.2, f0: 1200, a: 0.004, d: 0.06, peak: heavy ? 0.06 : 0.04 });
+    },
+    playGlassBreak() {
+      if (!isActiveAudio()) return;
+      const now = ctx.currentTime;
+      const dest = fxPan() || fxGain;
+      const notes = [2400, 3200, 4000, 4400, 5200];
+      for (let i = 0; i < 5; i++) {
+        const t = now + i * 0.08 + Math.random() * 0.12;
+        toneLayer(t, dest, { type: i % 2 ? 'sine' : 'triangle', f0: notes[i], f1: notes[i] * 0.7, a: 0.002, d: 0.05, peak: 0.05 });
+      }
+      noiseLayer(now, dest, { buf: 'white', type: 'highpass', q: 0.8, f0: 3800, a: 0.002, d: 0.12, peak: 0.02 });
+    },
+    playCarAlarm(dead = false) {
+      if (!isActiveAudio()) return;
+      const now = ctx.currentTime;
+      const dest = fxPan() || fxGain;
+      if (!dead) {
+        toneLayer(now, dest, { type: 'square', f0: 880, f1: 1180, a: 0.002, d: 0.22, sweep: 0.2, peak: 0.045, lp: 1800 });
+      } else {
+        toneLayer(now, dest, { type: 'sawtooth', f0: 780, f1: 160, a: 0.004, d: 0.75, sweep: 0.6, peak: 0.05, lp: 1000 });
+      }
+    },
+    playRingsScatter() {
+      if (!isActiveAudio()) return;
+      const now = ctx.currentTime;
+      const dest = fxPan() || fxGain;
+      const freqs = [1568, 2093, 2637, 2349, 3136, 2794];
+      for (let i = 0; i < 6; i++) {
+        toneLayer(now + i * 0.055, dest, { type: 'sine', f0: freqs[i], f1: freqs[i], a: 0.002, d: 0.04, peak: 0.045 });
+      }
+    },
+    playSonicThud() {
+      if (!isActiveAudio()) return;
+      const now = ctx.currentTime;
+      const dest = fxPan() || fxGain;
+      toneLayer(now, dest, { type: 'sine', f0: 240, f1: 58, a: 0.004, d: 0.16, sweep: 0.12, peak: 0.07 });
+      noiseLayer(now, dest, { buf: 'pink', type: 'lowpass', q: 0.8, f0: 320, a: 0.006, d: 0.14, peak: 0.04 });
+    },
     playCrowdOutcome(won, draw = false) {
       if (!isActiveAudio()) return;
       const now = ctx.currentTime;
@@ -866,18 +980,47 @@ window.fightAudio = (() => {
       }
     },
     setStoryScene(scene) {
-      if (!scene) { stopStoryNodes(); return; }
-      if (!ctx || ctx.state !== 'running' || muted) return;
-      if ((scene === 'lake' || scene === 'city') && scene === storyScene) return;
-      const now = ctx.currentTime;
-      stopStoryNodes();
-      if (scene === 'lake') startLake(now);
-      else if (scene === 'city') startCity(now);
-      else if (scene === 'sting1') startSting1(now);
-      else if (scene === 'sting2') startSting2(now);
+      if (!scene) {
+        pendingStoryScene = null;
+        stopStoryNodes();
+        return;
+      }
+      if (!ctx || ctx.state !== 'running' || muted || document.hidden) {
+        pendingStoryScene = scene;
+        if (!muted) unlock();
+        return;
+      }
+      pendingStoryScene = null;
+      playStorySceneNow(scene, ctx.currentTime);
     },
     stopStoryAudio() {
+      pendingStoryScene = null;
       stopStoryNodes();
+    },
+    setArkhangelAudio(on) {
+      arkhangelActive = Boolean(on);
+      if (!arkhangelActive) {
+        stopArkhangelNodes();
+        return;
+      }
+      startArkhangelNodes();
+    },
+    getMasterVolume: () => MASTER_VOLUME,
+    playHullSplash(pan = 0) {
+      if (!isActiveAudio() || !arkhangelActive) return;
+      const now = ctx.currentTime;
+      const dest = ctx.createStereoPanner ? (() => {
+        const p = ctx.createStereoPanner();
+        p.pan.value = Math.max(-1, Math.min(1, pan));
+        p.connect(fxGain);
+        return p;
+      })() : fxGain;
+      // Soft muffled water lap against wooden boat hull
+      noiseLayer(now, dest, { buf: 'pink', type: 'bandpass', q: 1.15, f0: 460, f1: 230, a: 0.04, d: 0.34, sweep: 0.34, peak: 0.068 });
+      // Tiny liquid hollow plop
+      toneLayer(now + 0.03, dest, { type: 'sine', f0: 250, f1: 112, a: 0.008, d: 0.11, sweep: 0.09, peak: 0.022 });
+      // Faint water droplet shimmer
+      noiseLayer(now + 0.05, dest, { buf: 'white', type: 'bandpass', q: 2.0, f0: 1850, a: 0.006, d: 0.08, peak: 0.012 });
     },
   };
 })();

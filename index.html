@@ -6,13 +6,15 @@
 <meta name="theme-color" content="#131b17">
 <link rel="icon" href="data:,">
 <title>Напротив Кащенко</title>
-<link rel="stylesheet" href="./src/game.css?v=merge-pr12">
+<link rel="stylesheet" href="./src/game.css?v=20261229a">
 <script src="https://telegram.org/js/telegram-web-app.js" defer></script>
 <script src="./src/art.js?v=merge-pr12" defer></script>
-<script src="./src/audio.js?v=merge-pr12" defer></script>
+<script src="./src/audio.js?v=20261229a" defer></script>
 <script src="./src/online.js?v=20261218c" defer></script>
+<script src="./src/bonus.js?v=20261229a" defer></script>
 <script src="./src/story.js?v=20261221a" defer></script>
-<script src="./src/game.js?v=merge-pr12" defer></script>
+<script src="./src/arkhangel.js?v=20261229a" defer></script>
+<script src="./src/game.js?v=20261229a" defer></script>
 </head>
 <body>
 <main>
@@ -137,6 +139,47 @@
 <div class="vs-center"><span class="vs-sub"></span><strong class="vs-badge">ПРОТИВ</strong></div>
 <div class="vs-fighter vs-right"><img alt="" width="100" height="100"><span class="vs-name"></span></div>
 </div>
+</div>
+<div id="bonus-end" class="bonus-end" hidden>
+  <div class="bonus-grade" id="bonus-grade">S</div>
+  <div class="bonus-title" id="bonus-title">В ХЛАМ!</div>
+  <div class="bonus-pct" id="bonus-pct">100%</div>
+  <div class="bonus-actions">
+    <button type="button" id="bonus-finale">ФИНАЛ</button>
+    <button type="button" id="bonus-retry">ЕЩЁ РАЗ</button>
+    <button type="button" id="bonus-menu" class="back-btn">В МЕНЮ</button>
+  </div>
+</div>
+<div id="arkhangel-screen" class="arkhangel-screen" hidden role="region" aria-label="Финальная сцена Архангел">
+  <canvas id="arkhangel-canvas" width="1280" height="720"></canvas>
+  <div id="arkhangel-credits" class="arkhangel-credits" hidden aria-live="off">
+    <div id="arkhangel-credits-track" class="arkhangel-credits-track">
+      <div class="credits-kicker">ФИНАЛ · ПАТЛАЧ</div>
+      <div class="credits-title">КАЩЕНКО ФАЙТ</div>
+      <p class="credits-line">«Деньги не проблема…<br>но ролики он всё-таки продал.»</p>
+      <div class="credits-group">
+        <span>РАЗРАБОТКА</span>
+        <strong>ilowen · CruelSubrosa · FedorovD</strong>
+      </div>
+      <div class="credits-group">
+        <span>БОЙЦЫ</span>
+        <strong>Патлач · Озон · Урбан · Маслач</strong>
+      </div>
+      <div class="credits-group">
+        <span>ЛОКАЦИИ</span>
+        <strong>Кащенко · Пено · Хата Озона · Компьютерный клуб</strong>
+      </div>
+      <div class="credits-group">
+        <span>СПЕЦЭПИЗОД</span>
+        <strong>Разбей Crown · Лодка на озере</strong>
+      </div>
+      <div class="credits-end">КОНЕЦ</div>
+    </div>
+  </div>
+  <div class="arkhangel-actions">
+    <button type="button" id="arkhangel-retry">ЕЩЁ РАЗ</button>
+    <button type="button" id="arkhangel-menu" class="back-btn">В МЕНЮ</button>
+  </div>
 </div>
 <div id="story-screen" class="story-screen" hidden role="region" aria-label="Сюжетная вставка">
   <img id="story-img" class="story-img" alt="" width="1280" height="720">
