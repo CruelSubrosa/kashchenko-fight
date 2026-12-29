@@ -577,10 +577,11 @@ window.fightAudio = (() => {
   let arkhangelActive = false;
 
   function playStorySceneNow(scene, now) {
-    if ((scene === 'lake' || scene === 'city') && scene === storyScene) return;
+    if ((scene === 'lake' || scene === 'city' || scene === 'sea') && scene === storyScene) return;
     stopStoryNodes();
     if (scene === 'lake') startLake(now);
     else if (scene === 'city') startCity(now);
+    else if (scene === 'sea') startSea(now);
     else if (scene === 'sting1') startSting1(now);
     else if (scene === 'sting2') startSting2(now);
   }
@@ -725,6 +726,25 @@ window.fightAudio = (() => {
       osc.stop(t + dur + 0.03);
       storyNodes.push(osc);
     }
+  }
+
+  function startSea(now) {
+    storyScene = 'sea';
+    // Warm tropical surf & breeze for Vietnam sunset
+    const src = makeLoop(pinkBuf, 1.1);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = 520;
+    const lfo = ctx.createOscillator();
+    const lfoGain = ctx.createGain();
+    lfo.frequency.value = 0.24;
+    lfoGain.gain.value = 260;
+    lfo.connect(lfoGain).connect(lp.frequency);
+    lfo.start(now);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.16, now + 0.4);
+    src.connect(lp).connect(g).connect(fxGain);
+    storyNodes.push(src, lp, lfo, lfoGain, g);
   }
 
   function startSting1(now) {
