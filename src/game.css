@@ -518,6 +518,12 @@ tbody tr.is-active { background: #263327 }
   100% { transform: scale(1.02) translate(0, 0); }
 }
 .story-img.kb-6 { animation: kb-6 2.4s ease-out forwards; }
+@keyframes kb-still { from { transform: scale(1) translate(0, 0); } to { transform: scale(1.018) translate(0, 0); } }
+.story-img.kb-still { animation: kb-still 2.9s linear forwards; }
+@keyframes story-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
 @keyframes story-pop {
   0% { opacity: 0; transform: scale(0.7) translateY(6px); }
   70% { opacity: 1; transform: scale(1.05) translateY(-1px); }
@@ -536,6 +542,15 @@ tbody tr.is-active { background: #263327 }
 .story-bubble--end2::after { left: calc(32% + 2px); right: auto; bottom: -12px; border-right-color: transparent; border-top-color: #fff8e7; }
 .story-bubble--end4 { left: auto; right: 5%; top: 9%; max-width: 22%; font-size: clamp(22px, 3.6cqw, 38px); letter-spacing: 0.04em; background: #ffe45e; transform-origin: left bottom; }
 .story-bubble--end4::after { border-right-color: #ffe45e; }
+.story-bubble--dry { background: #d6dbde; color: #111518; border: 2px solid #101417; border-radius: 6px; padding: 8px 14px; font-weight: 700; font-size: clamp(14px, 2cqw, 20px); box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.72); animation: story-fade .35s ease-out both; }
+.story-bubble--dry::before { border-right-color: #101417; }
+.story-bubble--dry::after { border-right-color: #d6dbde; }
+.story-bubble--dry.story-pop { animation-name: story-fade; }
+.story-bubble--urban-3 { left: 50%; top: 18%; max-width: 28%; }
+.story-bubble--urban-e1 { left: 49%; top: 11%; max-width: 30%; }
+.story-bubble--urban-e4 { left: 6%; top: 13%; max-width: 27%; }
+.story-bubble--urban-e4::before { left: auto; right: -16px; border-right-color: transparent; border-left-color: #101417; }
+.story-bubble--urban-e4::after { left: auto; right: -10px; border-right-color: transparent; border-left-color: #d6dbde; }
 .story-end { position: absolute; inset: 0; z-index: 4; background: #000; display: grid; place-items: center; }
 .story-end[hidden] { display: none; }
 .story-end button { background: rgba(16, 20, 28, 0.9); border: 2px solid rgba(243, 201, 105, 0.75); color: #f6ebd1; padding: 12px 28px; font-size: 1rem; font-weight: 800; letter-spacing: 0.1em; cursor: pointer; }

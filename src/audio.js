@@ -577,11 +577,14 @@ window.fightAudio = (() => {
   let arkhangelActive = false;
 
   function playStorySceneNow(scene, now) {
-    if ((scene === 'lake' || scene === 'city' || scene === 'sea') && scene === storyScene) return;
+    if ((scene === 'lake' || scene === 'city' || scene === 'sea' || scene === 'hum' || scene === 'overcast') && scene === storyScene) return;
     stopStoryNodes();
     if (scene === 'lake') startLake(now);
     else if (scene === 'city') startCity(now);
     else if (scene === 'sea') startSea(now);
+    else if (scene === 'hum') startHum(now);
+    else if (scene === 'notify') startNotify(now);
+    else if (scene === 'overcast') startOvercast(now);
     else if (scene === 'sting1') startSting1(now);
     else if (scene === 'sting2') startSting2(now);
   }
@@ -745,6 +748,80 @@ window.fightAudio = (() => {
     g.gain.linearRampToValueAtTime(0.16, now + 0.4);
     src.connect(lp).connect(g).connect(fxGain);
     storyNodes.push(src, lp, lfo, lfoGain, g);
+  }
+
+  function startRoomHum(now, sceneName) {
+    storyScene = sceneName;
+    // Cold dark apartment tone + quiet CRT monitor hum
+    const src = makeLoop(pinkBuf, 0.4);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = 155;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.09, now + 0.2);
+    src.connect(lp).connect(g).connect(fxGain);
+
+    const buzz = ctx.createOscillator();
+    const buzzG = ctx.createGain();
+    buzz.type = 'sine';
+    buzz.frequency.value = 100;
+    buzzG.gain.setValueAtTime(0.0005, now);
+    buzzG.gain.linearRampToValueAtTime(0.015, now + 0.25);
+    buzz.connect(buzzG).connect(fxGain);
+    buzz.start(now);
+
+    const over = ctx.createOscillator();
+    const overG = ctx.createGain();
+    over.type = 'triangle';
+    over.frequency.value = 150;
+    overG.gain.setValueAtTime(0.0005, now);
+    overG.gain.linearRampToValueAtTime(0.004, now + 0.25);
+    over.connect(overG).connect(fxGain);
+    over.start(now);
+
+    storyNodes.push(src, lp, g, buzz, buzzG, over, overG);
+  }
+
+  function startHum(now) {
+    startRoomHum(now, 'hum');
+  }
+
+  function startNotify(now) {
+    startRoomHum(now, 'notify');
+    // Dry flat two-note donation popup ping
+    const t = now + 0.14;
+    for (const [offset, freq, dur] of [[0, 620, 0.08], [0.075, 830, 0.14]]) {
+      const osc = ctx.createOscillator();
+      const og = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      og.gain.setValueAtTime(0.0005, t + offset);
+      og.gain.linearRampToValueAtTime(0.042, t + offset + 0.008);
+      og.gain.exponentialRampToValueAtTime(0.0005, t + offset + dur);
+      osc.connect(og).connect(fxGain);
+      osc.start(t + offset);
+      osc.stop(t + offset + dur + 0.02);
+      storyNodes.push(osc, og);
+    }
+  }
+
+  function startOvercast(now) {
+    storyScene = 'overcast';
+    // Flat gray coastal balcony air (no warmth, no birds)
+    const src = makeLoop(pinkBuf, 1.5);
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass'; bp.Q.value = 0.85; bp.frequency.value = 300;
+    const lfo = ctx.createOscillator();
+    const lfoGain = ctx.createGain();
+    lfo.frequency.value = 0.13;
+    lfoGain.gain.value = 85;
+    lfo.connect(lfoGain).connect(bp.frequency);
+    lfo.start(now);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.11, now + 0.35);
+    src.connect(bp).connect(g).connect(fxGain);
+    storyNodes.push(src, bp, lfo, lfoGain, g);
   }
 
   function startSting1(now) {
