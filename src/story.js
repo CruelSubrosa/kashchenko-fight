@@ -14,6 +14,11 @@ window.fightStory = (() => {
       { img: 'assets/story/brick/02.webp', ms: 2200, anim: 'kb-2', audio: 'lake' },
       { img: 'assets/story/brick/03.webp', ms: 2900, anim: 'kb-6', audio: 'sting2', bubble: 'Интереснобою быть!', bubbleClass: 'story-bubble--top-center' },
     ],
+    urban: [
+      { img: 'assets/story/urban/01.webp', ms: 2600, anim: 'kb-still', audio: 'hum' },
+      { img: 'assets/story/urban/02.webp', ms: 3000, anim: 'kb-still', audio: 'notify' },
+      { img: 'assets/story/urban/03.webp', ms: 2800, anim: 'kb-3', audio: 'sting1', bubble: 'Жизнь с нуля.', bubbleClass: 'story-bubble--dry story-bubble--urban-3' },
+    ],
   };
 
   const ENDINGS = {
@@ -24,6 +29,15 @@ window.fightStory = (() => {
         { img: 'assets/story/brick/end-02.webp', ms: 3100, anim: 'kb-3', audio: 'city', bubble: 'Ни мемуары, ни «Брепси» не прорекламил…', bubbleClass: 'story-bubble--end2' },
         { img: 'assets/story/brick/end-03.webp', ms: 2400, anim: 'kb-2', audio: 'sea' },
         { img: 'assets/story/brick/end-04.webp', ms: 2000, anim: 'kb-5', audio: 'sting1', bubble: 'ААА!', bubbleClass: 'story-bubble--end4' },
+      ],
+    },
+    urban: {
+      cutToBlack: true,
+      slides: [
+        { img: 'assets/story/urban/end-01.webp', ms: 2800, anim: 'kb-still', audio: 'overcast', bubble: 'Успешный грек.', bubbleClass: 'story-bubble--dry story-bubble--urban-e1' },
+        { img: 'assets/story/urban/end-02.webp', ms: 2600, anim: 'kb-still', audio: 'hum' },
+        { img: 'assets/story/urban/end-03.webp', ms: 2900, anim: 'kb-still', audio: 'notify' },
+        { img: 'assets/story/urban/end-04.webp', ms: 2600, anim: 'kb-still', audio: 'hum', bubble: 'Жизнь с нуля.', bubbleClass: 'story-bubble--dry story-bubble--urban-e4' },
       ],
     },
   };
