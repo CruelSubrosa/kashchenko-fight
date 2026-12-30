@@ -136,6 +136,15 @@ const PROXY_GUARD_RANGE = 400;
 const FACING_DEADZONE = 32;
 const BACKWALK_FACTOR = 0.84;
 const KO_SLOW_TICKS = 66;
+const HITBOX_PAD_FRONT = 10;
+const HITBOX_PAD_Y = 8;
+const ATTACK_STEP = {
+  200: { ticks: 5, speed: 2.2 },
+  220: { ticks: 6, speed: 2.8 },
+  250: { ticks: 5, speed: 2.4 },
+  260: { ticks: 6, speed: 2.8 },
+  270: { ticks: 5, speed: 2.2 },
+};
 
 // Read startup, active frames and reach from the same data used by hitBox().
 function cpuMoveData(name, code) {
@@ -147,10 +156,12 @@ function cpuMoveData(name, code) {
     if (!frame.box) continue;
     startup = Math.min(startup, start);
     end = duration;
-    reach = Math.max(reach, (frame.x + frame.box[2]) * artScale);
-    depth = Math.max(depth, (frame.y + frame.box[3]) * scaleY);
-    height = Math.max(height, -(frame.y + frame.box[1]) * scaleY);
+    reach = Math.max(reach, (frame.x + frame.box[2]) * artScale + HITBOX_PAD_FRONT);
+    depth = Math.max(depth, (frame.y + frame.box[3]) * scaleY + HITBOX_PAD_Y);
+    height = Math.max(height, -(frame.y + frame.box[1]) * scaleY + HITBOX_PAD_Y);
   }
+  const step = ATTACK_STEP[code];
+  if (step) reach += step.ticks * step.speed;
   return {code, startup, end, duration, reach, depth, height};
 }
 
@@ -1130,6 +1141,8 @@ function advance(f, enemy, cpu) {
       }
     }
     const duration = framesFor(f.name,f.attack).reduce((sum,frame)=>sum+Math.max(1,frame.time),0);
+    const step = ATTACK_STEP[f.attack];
+    if (step && f.time < step.ticks) f.x += f.facing * step.speed;
     if (f.attack === 230 && f.time < LUNGE_FRAMES) f.x += f.facing * LUNGE_STEP;
     if (f.attack === 240 && f.time >= 6 && f.time < 13) f.x += f.facing * 3.5;
     if (f.attack === AIR_KICK) {
@@ -1203,8 +1216,14 @@ function hitBox(f) {
   const x2=f.x+(right+frame.x)*artScale*f.facing;
   const g = currentGround();
   const heightScale = ROSTER[f.name].heightScale ?? 1;
-  return {left:Math.min(x1,x2), right:Math.max(x1,x2),
-    top:g+f.y+(top+frame.y)*artScale*heightScale, bottom:g+f.y+(bottom+frame.y)*artScale*heightScale};
+  const padLeft = f.facing > 0 ? 0 : HITBOX_PAD_FRONT;
+  const padRight = f.facing > 0 ? HITBOX_PAD_FRONT : 0;
+  return {
+    left: Math.min(x1, x2) - padLeft,
+    right: Math.max(x1, x2) + padRight,
+    top: g + f.y + (top + frame.y) * artScale * heightScale - HITBOX_PAD_Y,
+    bottom: g + f.y + (bottom + frame.y) * artScale * heightScale + HITBOX_PAD_Y,
+  };
 }
 
 function drawDebugBoxes(poses) {
