@@ -473,8 +473,8 @@ window.fightArt.animations.flint[21] = [...window.fightArt.animations.flint[20]]
   });
   flint[240] = [
     up(0,   166, 263, 229, 134, 228, 7),
-    up(271,  77, 349, 318, 126, 317, 4, [55, -320, 290, -140]),
-    up(628,   0, 312, 395, 102, 394, 8, [70, -540, 295, -180]),
+    up(271,  77, 349, 318, 126, 317, 4, [55, -320, 328, -140]),
+    up(628,   0, 312, 395, 102, 394, 8, [70, -578, 308, -180]),
     up(948,  35, 273, 360,  74, 359, 6),
     { ...flint[0][0], time: 6 }
   ];
@@ -487,7 +487,7 @@ window.fightArt.animations.flint[21] = [...window.fightArt.animations.flint[20]]
   flint[245] = [
     sw(0,    48, 318, 312, 139, 310, 6),
     sw(326,   0, 304, 360, 154, 358, 5),
-    sw(638,  66, 578, 294, 141, 292, 9, [110, -115, 450, -8]),
+    sw(638,  66, 578, 294, 141, 292, 9, [110, -115, 469, -3]),
     sw(1224, 89, 423, 271, 128, 269, 7),
     { ...flint[0][0], time: 5 }
   ];
@@ -615,7 +615,7 @@ window.fightArt.sprites['urban-air-kick'] = {
   urban[650] = [
     ak(0, 348, 147, 3),
     ak(348, 356, 136, 3),
-    ak(704, 507, 204, 12, [95, -270, 290, -105]),
+    ak(704, 507, 204, 12, [95, -268, 270, -135]),
     ak(348, 356, 136, 5)
   ];
 }
@@ -632,8 +632,8 @@ window.fightArt.sprites['urban-uppercut'] = {
   });
   urban[240] = [
     up(0, 0, 162, 5),
-    up(1, 0, 160, 4, [65, -390, 225, -180]),
-    up(0, 1, 160, 9, [75, -520, 220, -230]),
+    up(1, 0, 160, 4, [65, -384, 217, -180]),
+    up(0, 1, 160, 9, [75, -488, 195, -230]),
     up(1, 0, 160, 4),
     up(1, 1, 162, 6)
   ];
@@ -644,6 +644,9 @@ Object.assign(window.fightArt.sprites['urban-rk-0'], { w:403, h:508, x:175, y:50
 Object.assign(window.fightArt.sprites['urban-rk-1'], { w:521, h:518, x:177, y:516 });
 // Align heavy kick (X) hitbox with the extended shin and bare foot instead of the shorts.
 window.fightArt.animations.urban[260][1].box = [110, -335, 344, -245];
+window.fightArt.animations.urban[200][1].box = [135, -380, 376, -292];
+window.fightArt.animations.urban[230][1].box = [60, -315, 220, -100];
+window.fightArt.animations.urban[270][1].box = [50, -285, 162, -110];
 
 // Urban's 3-frame E. Honda-inspired low kick (250, Z): coil -> H[240,2] proportional kick -> recover.
 window.fightArt.sprites['urban-low-kick'] = {
@@ -804,7 +807,7 @@ window.fightArt.sprites['urban-victory'] = {
   const ak2 = airKickSheet(826, 0, 826 + 165, 640, 0.76, 308, 649);
   maslo[650] = [
     pose(ak0, 5),
-    contact(ak1, 12, 0, [95, -200, 260, -90]),
+    contact(ak1, 12, 0, [95, -195, 248, -104]),
     pose(ak2, 6),
   ];
   maslo[121] = [pose(lean,3), pose(guard)];
@@ -844,8 +847,8 @@ window.fightArt.sprites['urban-victory'] = {
   const up3 = uppercutSheet(770, 11, 876, 366, 1.42, 214, 367);
   maslo[240] = [
     pose(up0, 7),
-    contact(up1, 4, 0, [60, -390, 195, -220]),
-    contact(up2, 9, 0, [55, -515, 175, -240]),
+    contact(up1, 4, 0, [60, -378, 166, -220]),
+    contact(up2, 9, 0, [45, -506, 112, -240]),
     pose(up3, 6),
     pose(lean, 5),
   ];
@@ -940,7 +943,7 @@ window.fightArt.sprites['urban-victory'] = {
     key: 'brick-air-kick', sx, sy: 0, width, height: 500,
     scale: .96, centerX, footY: 480, time, x: 0, y: 0, flip: '', box
   });
-  brick[650] = [airK(0, 316, 148, 5), airK(316, 576, 223, 12, [115, -160, 315, -8]), airK(892, 440, 203, 6)];
+  brick[650] = [airK(0, 316, 148, 5), airK(316, 576, 223, 12, [115, -155, 326, -8]), airK(892, 440, 203, 6)];
 
   // 2x2 guard sheet (stand block, stand recoil, crouch block, crouch recoil).
   sprites['brick-guard'] = {
@@ -984,8 +987,8 @@ window.fightArt.sprites['urban-victory'] = {
   });
   brick[240] = [
     up(0, 0, 247, 7),
-    up(1, 0, 230, 4, [60, -455, 240, -210]),
-    up(0, 1, 210, 8, [65, -565, 225, -180]),
+    up(1, 0, 230, 4, [60, -430, 229, -200]),
+    up(0, 1, 210, 8, [65, -568, 203, -180]),
     up(1, 1, 225, 6),
     { ...brick[0][0], time: 6 }
   ];
@@ -1008,7 +1011,8 @@ window.fightArt.sprites['urban-victory'] = {
     key: 'brick-low-kick', sx, sy: 0, width, height: 640,
     scale: .83, centerX, footY: 630, time, x: 0, y: 0, flip: '', box
   });
-  brick[250] = [lk(0, 466, 250, 5), lk(466, 408, 164, 7, [75, -345, 215, -200]), lk(874, 348, 189, 5), { ...brick[0][0], time: 4 }];
+  brick[250] = [lk(0, 466, 250, 5), lk(466, 408, 164, 7, [75, -325, 194, -200]), lk(874, 348, 189, 5), { ...brick[0][0], time: 4 }];
+  brick[270][1].box = [61, -287, 160, -158];
 
   // Smooth Zangief Z[220] heavy side kick (260, X) with hip-pivot transitions.
   sprites['brick-heavy-kick'] = {

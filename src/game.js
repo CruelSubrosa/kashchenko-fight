@@ -104,7 +104,7 @@ const ROSTER = {
     name:'Озон', genitive:'Озона', maxHp:1000, speed:5.8, blockSpeed:3.5, jump:-14.2,
     thumb:'assets/characters/brick/brick-9000-2.png', rebound:true, cpu:'turtle', cpuActions:[200,220,250,260],
     hitReactions:{heavy:5002, lowBlock:151, crouchLight:5020, crouchHeavy:5022},
-    body:{ halfW:82, standH:410, crouchH:258, push:75 },
+    body:{ halfW:82, standH:438, crouchH:318, push:75 },
   },
   urban: {
     name:'Урбан', genitive:'Урбана', maxHp:1100, speed:5.2, blockSpeed:3.3, jump:-13.5,
