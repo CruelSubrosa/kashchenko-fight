@@ -57,7 +57,7 @@ test('Preload retains all previously registered animation keys still in use', ()
   assert.ok(fs.existsSync(path.join(__dirname, '..', sprites['maslo-9000-2'].url)));
 });
 
-test('Maslach sheets contain all 48 distinct crops inside the WebP bounds', () => {
+test('Maslach sheets contain all 59 distinct crops inside the WebP bounds', () => {
   const crops = new Set();
   const checked = new Set();
   for (const frame of Object.values(poses).flat()) {
@@ -65,10 +65,16 @@ test('Maslach sheets contain all 48 distinct crops inside the WebP bounds', () =
     if (!checked.has(url)) {
       const file = fs.readFileSync(path.join(__dirname, '..', url));
       if (url.endsWith('.webp')) {
-        // Extended WebP stores canvas width and height minus one in the VP8X header.
-        assert.equal(file.toString('ascii', 8, 16), 'WEBPVP8X');
-        assert.equal(file.readUIntLE(24, 3) + 1, w);
-        assert.equal(file.readUIntLE(27, 3) + 1, h);
+        const header = file.toString('ascii', 8, 16);
+        if (header === 'WEBPVP8X') {
+          assert.equal(file.readUIntLE(24, 3) + 1, w);
+          assert.equal(file.readUIntLE(27, 3) + 1, h);
+        } else {
+          assert.equal(header, 'WEBPVP8L');
+          const bits = file.readUInt32LE(21);
+          assert.equal((bits & 0x3fff) + 1, w);
+          assert.equal(((bits >> 14) & 0x3fff) + 1, h);
+        }
       }
       checked.add(url);
     }
@@ -78,8 +84,8 @@ test('Maslach sheets contain all 48 distinct crops inside the WebP bounds', () =
     assert.ok(frame.sy >= 0 && frame.sy + frame.height <= h);
     crops.add([frame.key,frame.sx,frame.sy].join('/'));
   }
-  assert.equal(crops.size, 48);
-  assert.equal(checked.size, 7);
+  assert.equal(crops.size, 59);
+  assert.equal(checked.size, 11);
 });
 
 const game = read('src/game.js');
@@ -94,9 +100,9 @@ for (const fly of [true,false]) {
     const drawn = new Set();
     const noop = () => {};
     const env = vm.createContext({
-      ko, fighters:[winner,loser], sparks:[], animations, sprites,
+      ko, fighters:[winner,loser], sparks:[], animations, sprites, mode:'versus', selectedLocation:'arena',
       currentBounds:()=>[0,1000], currentGround:()=>600, isOnlineHost:()=>false,
-      updateCamera:noop, finishMatch:noop, audio:{playHit:noop,playCue:noop},
+      updateCamera:noop, finishMatch:noop, audio:new Proxy({}, {get:() => noop}),
       ROSTER:{maslo:{}}, artScale:.68, hitstop:0,
       ctx:{save:noop, restore:noop, translate:noop, scale:noop, clip:noop,
         drawImage:(_,sx,sy) => drawn.add(sx + '/' + sy)},
@@ -170,7 +176,7 @@ test('Arena sleeves sample the same sweater region at different resolutions', ()
   assert.deepEqual(samples, [[216,670,174,106],[432,1340,348,212]]);
 });
 
-test('Heavy hits and low blocks use the dedicated reactions only for Patlach and Maslach', () => {
+test('Heavy hits, low blocks, and crouch hits use dedicated reactions for all four fighters', () => {
   const box = {left:0,top:0,right:10,bottom:10};
   const env = vm.createContext({
     hurtBox:()=>box, currentBounds:()=>[0,1000], isOnlineHost:()=>false,
@@ -179,10 +185,10 @@ test('Heavy hits and low blocks use the dedicated reactions only for Patlach and
   vm.runInContext(game.slice(game.indexOf('const AIR_KICK ='),game.indexOf('const CPU_PROFILES ='))
     + section('move','framesFor') + section('strike','resetTournamentSession'), env);
   for (const name of ['urban','brick','flint','maslo']) {
-    const special = name === 'flint' || name === 'maslo';
     for (const [action,block,crouch,expected] of [
-      [200,false,false,5000], [220,false,false,special ? 5002 : 5000],
-      [220,true,false,150], [250,true,true,special ? 151 : 150],
+      [200,false,false,5000], [220,false,false,5002],
+      [200,false,true,5020], [220,false,true,5022],
+      [220,true,false,150], [250,true,true,151],
     ]) {
       const victim = {name,block,crouch,hp:1000,x:500,action:0};
       env.strike({name:'maslo',facing:1},victim,box,action);
