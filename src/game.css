@@ -566,6 +566,28 @@ tbody tr.is-active { background: #263327 }
 .story-dot { width: 10px; height: 10px; border-radius: 50%; background: #5a5f4e; }
 .story-dot.active { background: #f3c969; }
 .story-skip { position: absolute; right: 16px; bottom: 14px; z-index: 2; background: rgba(0,0,0,.6); border: 1px solid var(--border); color: var(--text); padding: 6px 12px; font-size: 0.8125rem; cursor: pointer; }
+@media (max-width: 640px) {
+  .story-bubble { border-width: 2px; border-radius: 10px; padding: 4px 7px; font-size: 9.5px; box-shadow: 2px 2px 0 #1a120b; line-height: 1.15; }
+  .story-bubble::before { left: -12px; bottom: 6px; border-width: 6px; }
+  .story-bubble::after { left: -8px; bottom: 8px; border-width: 4px; }
+  .story-bubble--top-center { font-size: 11px; max-width: 62%; }
+  .story-bubble--end1 { max-width: 44%; font-size: 9px; }
+  .story-bubble--end1::before, .story-bubble--end2::before { bottom: -12px; }
+  .story-bubble--end1::after, .story-bubble--end2::after { bottom: -8px; }
+  .story-bubble--end2::before { left: 32%; }
+  .story-bubble--end2::after { left: calc(32% + 2px); }
+  .story-bubble--end1::before { left: auto; right: 26%; }
+  .story-bubble--end1::after { left: auto; right: calc(26% + 2px); }
+  .story-bubble--end2 { left: 16%; top: 2%; max-width: 66%; font-size: 8.5px; }
+  .story-bubble--end4 { font-size: 15px; }
+  .story-bubble--dry { border-width: 1.5px; border-radius: 4px; padding: 4px 7px; font-size: 9px; box-shadow: 1.5px 1.5px 0 rgba(0, 0, 0, 0.72); }
+  .story-bubble--urban-e4::before { left: auto; right: -12px; }
+  .story-bubble--urban-e4::after { left: auto; right: -8px; }
+  .story-bubble--maslo-2 { left: 53%; top: 10%; max-width: 42%; font-size: 8.5px; }
+  .story-dots { bottom: 6px; gap: 5px; }
+  .story-dot { width: 6px; height: 6px; }
+  .story-skip { right: 8px; bottom: 6px; padding: 3px 7px; font-size: 10px; min-height: 22px; }
+}
 @media (prefers-reduced-motion: reduce) {
   .story-img, .story-bubble { animation: none; }
 }

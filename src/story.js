@@ -173,6 +173,7 @@ window.fightStory = (() => {
     window.fightAudio?.stopStoryAudio?.();
     resetUi();
     if (screen) screen.hidden = true;
+    img?.removeAttribute('src');
     active = false;
     current = null;
     if (onDone) {
@@ -188,6 +189,7 @@ window.fightStory = (() => {
     window.fightAudio?.stopStoryAudio?.();
     resetUi();
     if (screen) screen.hidden = true;
+    img?.removeAttribute('src');
     active = false;
     current = null;
     onDone = null;

@@ -2762,7 +2762,8 @@ addEventListener('keydown', event => {
     backBtn.click();
     return;
   }
-  if (event.code === 'Escape' && (!stageScreen.hidden || running || Boolean(ko) || (mode === 'tournament' && (overlayStep === 'intermission' || overlayStep === 'continue' || overlayStep === 'victory'))) && overlayStep !== 'location' && introScreen.hidden && modeScreen.hidden) {
+  const bonusEndVisible = !document.getElementById('bonus-end')?.hidden;
+  if (event.code === 'Escape' && (!stageScreen.hidden || running || Boolean(ko) || bonusEndVisible || (mode === 'tournament' && (overlayStep === 'intermission' || overlayStep === 'continue' || overlayStep === 'victory'))) && overlayStep !== 'location' && introScreen.hidden && modeScreen.hidden) {
     event.preventDefault();
     exitArenaToMenu();
     return;
