@@ -107,6 +107,7 @@ const ROSTER = {
   urban: {
     name:'Урбан', genitive:'Урбана', maxHp:1100, speed:5.2, blockSpeed:3.3, jump:-13.5,
     thumb:'assets/characters/urban/urban-9000-2.png', rebound:true, cpu:'trickster', cpuActions:[200,220,230,250,260],
+    hitReactions:{heavy:5002, lowBlock:151, crouchLight:5020, crouchHeavy:5022},
     damage:{200:60, 230:105},
     body:{ halfW:134, standH:405, crouchH:256, push:110 },
   },
@@ -819,11 +820,11 @@ function resolveAttackFromState(f, limb, inp) {
   }
   const forward = (inp.h || 0) === f.facing;
   if (limb === 'lp') return LUNGE_ENABLED && forward ? 230 : 200;
-  if (limb === 'rp') return (f.name === 'brick' && inp.d && !f.y) ? 240 : 220;
+  if (limb === 'rp') return ((f.name === 'brick' || f.name === 'urban') && inp.d && !f.y) ? 240 : 220;
   if (limb === 'lk') return 250;
   if (limb === 'rk') {
     const jumping = f.y < 0 || f.vy < 0 || (inp.u && !inp.d);
-    if ((f.name === 'flint' || f.name === 'brick') && jumping) return AIR_KICK;
+    if ((f.name === 'flint' || f.name === 'brick' || f.name === 'urban') && jumping) return AIR_KICK;
     if (f.name === 'brick' && inp.d && !f.y) return 245;
     return inp.d ? 250 : 260;
   }
@@ -1248,7 +1249,7 @@ function strike(f, victim, box, action) {
   }
 
   if (!blocked && action === 240 && victim.hp > 0) {
-    if (victim.name === 'flint' || victim.name === 'brick') {
+    if (victim.name === 'flint' || victim.name === 'brick' || victim.name === 'urban') {
       victim.stun = 0;
       victim.knock = 0;
       victim.crouch = false;
@@ -1630,7 +1631,7 @@ function update() {
       loser.y = 0;
       loser.vy = 0;
       move(loser, 5150);
-      if (loser.name === 'flint' || loser.name === 'brick') loser.time = 13;
+      if (loser.name === 'flint' || loser.name === 'brick' || loser.name === 'urban') loser.time = 13;
       move(winner, 180);
     }
     ko = {
@@ -1719,7 +1720,7 @@ function fighterFrame(f) {
     } else if (f.action === 121 && f.previousAction === 150) frame = poses[121].at(-1);
   }
   // Visual transitions only. Input, collisions and jump physics stay immediate.
-  if ((f.name === 'flint' || f.name === 'brick') && !f.attack && !f.stun && f.action === 5030 && f.time === 0) {
+  if ((f.name === 'flint' || f.name === 'brick' || f.name === 'urban') && !f.attack && !f.stun && f.action === 5030 && f.time === 0) {
     // The final blow freezes on contact before the first physics step.
     frame = animations[f.name][5002][0];
   } else if (f.name === 'flint' && !f.attack && !f.stun) {
