@@ -1081,14 +1081,14 @@ window.fightArt.sprites['urban-victory'] = {
     scale: 1.434, centerX, footY: 362, time, x: 0, y: 0, flip: '', box: null
   });
   brick[180] = brick[181] = [
-    { ...brick[0][0], time: 10 },
-    win(0, 0, 204, 16),
-    win(1, 0, 206, 14),
-    win(2, 0, 191, 12),
-    win(0, 1, 211, 34),
-    crouch(1448, 12),
-    crouch(724, 10),
-    crouch(0, 10),
+    { ...brick[0][0], time: 6 },
+    win(0, 0, 204, 10),
+    win(1, 0, 206, 9),
+    win(2, 0, 191, 8),
+    win(0, 1, 211, 18),
+    crouch(1448, 8),
+    crouch(724, 6),
+    crouch(0, 6),
     win(1, 1, 205, -1)
   ];
 }

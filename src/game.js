@@ -104,6 +104,8 @@ const ROSTER = {
     name:'Озон', genitive:'Озона', maxHp:1000, speed:5.8, blockSpeed:3.5, jump:-14.2,
     thumb:'assets/characters/brick/brick-9000-2.png', rebound:true, cpu:'turtle', cpuActions:[200,220,250,260],
     hitReactions:{heavy:5002, lowBlock:151, crouchLight:5020, crouchHeavy:5022},
+    damage:{250:90},
+    attackStep:{250:{ticks:6, speed:7.4}},
     body:{ halfW:82, standH:438, crouchH:318, push:75 },
   },
   urban: {
@@ -160,7 +162,7 @@ function cpuMoveData(name, code) {
     depth = Math.max(depth, (frame.y + frame.box[3]) * scaleY + HITBOX_PAD_Y);
     height = Math.max(height, -(frame.y + frame.box[1]) * scaleY + HITBOX_PAD_Y);
   }
-  const step = ATTACK_STEP[code];
+  const step = ROSTER[name].attackStep?.[code] ?? ATTACK_STEP[code];
   if (step) reach += step.ticks * step.speed;
   return {code, startup, end, duration, reach, depth, height};
 }
@@ -888,7 +890,7 @@ function attack(f, action) {
   f.block = false;
   f.crouch = false;
   move(f, resolved);
-  const heavy = resolved === 220 || resolved === 230 || resolved === 240 || resolved === 245 || resolved === 260 || resolved === 270;
+  const heavy = resolved === 220 || resolved === 230 || resolved === 240 || resolved === 245 || resolved === 260 || resolved === 270 || (ROSTER[f.name].damage?.[resolved] ?? 0) >= 90;
   audio.playSwing(heavy, f.name);
   if (isOnlineHost()) netEvents.push({ e:'swing', heavy, fighter: f.name });
 }
@@ -1141,7 +1143,7 @@ function advance(f, enemy, cpu) {
       }
     }
     const duration = framesFor(f.name,f.attack).reduce((sum,frame)=>sum+Math.max(1,frame.time),0);
-    const step = ATTACK_STEP[f.attack];
+    const step = ROSTER[f.name].attackStep?.[f.attack] ?? ATTACK_STEP[f.attack];
     if (step && f.time < step.ticks) f.x += f.facing * step.speed;
     if (f.attack === 230 && f.time < LUNGE_FRAMES) f.x += f.facing * LUNGE_STEP;
     if (f.attack === 240 && f.time >= 6 && f.time < 13) f.x += f.facing * 3.5;
