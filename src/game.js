@@ -117,7 +117,7 @@ const ROSTER = {
     name:'Маслач', genitive:'Маслача', maxHp:1000, speed:6, blockSpeed:3.7, jump:-13.8,
     thumb:'assets/characters/maslo/maslo-9000-2.png', rebound:false, cpu:'brawler', cpuActions:[200,220,250,260],
     hitReactions:{heavy:5002, lowBlock:151, crouchLight:5020, crouchHeavy:5022},
-    body:{ halfW:70, standH:440, crouchH:280, push:66 },
+    body:{ halfW:80, standH:440, crouchH:280, push:66 },
   },
 };
 const CPU_PROFILES = {
@@ -137,7 +137,7 @@ const FACING_DEADZONE = 32;
 const BACKWALK_FACTOR = 0.84;
 const KO_SLOW_TICKS = 66;
 const HITBOX_PAD_FRONT = 10;
-const HITBOX_PAD_Y = 8;
+const HITBOX_PAD_Y = 10;
 const ATTACK_STEP = {
   200: { ticks: 5, speed: 2.2 },
   220: { ticks: 6, speed: 2.8 },
