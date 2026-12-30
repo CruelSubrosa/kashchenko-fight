@@ -551,6 +551,7 @@ tbody tr.is-active { background: #263327 }
 .story-bubble--urban-e4 { left: 6%; top: 13%; max-width: 27%; }
 .story-bubble--urban-e4::before { left: auto; right: -16px; border-right-color: transparent; border-left-color: #101417; }
 .story-bubble--urban-e4::after { left: auto; right: -10px; border-right-color: transparent; border-left-color: #d6dbde; }
+.story-bubble--maslo-2 { left: 53%; top: 15%; max-width: 36%; }
 .story-end { position: absolute; inset: 0; z-index: 4; background: #000; display: grid; place-items: center; }
 .story-end[hidden] { display: none; }
 .story-end button { background: rgba(16, 20, 28, 0.9); border: 2px solid rgba(243, 201, 105, 0.75); color: #f6ebd1; padding: 12px 28px; font-size: 1rem; font-weight: 800; letter-spacing: 0.1em; cursor: pointer; }
