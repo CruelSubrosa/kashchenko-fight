@@ -19,6 +19,11 @@ window.fightStory = (() => {
       { img: 'assets/story/urban/02.webp', ms: 3000, anim: 'kb-still', audio: 'notify' },
       { img: 'assets/story/urban/03.webp', ms: 2800, anim: 'kb-3', audio: 'sting1', bubble: 'Жизнь с нуля.', bubbleClass: 'story-bubble--dry story-bubble--urban-3' },
     ],
+    maslo: [
+      { img: 'assets/story/maslo/01.webp', ms: 3000, anim: 'kb-still', audio: 'hum' },
+      { img: 'assets/story/maslo/02.webp', ms: 3000, anim: 'kb-still', audio: 'hum', bubble: 'Я намба ван. Карина, давай начнём всё сначала…', bubbleClass: 'story-bubble--dry story-bubble--maslo-2' },
+      { img: 'assets/story/maslo/03.webp', ms: 3000, anim: 'kb-still', audio: 'sting1' },
+    ],
   };
 
   const ENDINGS = {
@@ -38,6 +43,15 @@ window.fightStory = (() => {
         { img: 'assets/story/urban/end-02.webp', ms: 2600, anim: 'kb-still', audio: 'hum' },
         { img: 'assets/story/urban/end-03.webp', ms: 2900, anim: 'kb-still', audio: 'notify' },
         { img: 'assets/story/urban/end-04.webp', ms: 2600, anim: 'kb-still', audio: 'hum', bubble: 'Жизнь с нуля.', bubbleClass: 'story-bubble--dry story-bubble--urban-e4' },
+      ],
+    },
+    maslo: {
+      cutToBlack: true,
+      slides: [
+        { img: 'assets/story/maslo/end-01.webp', ms: 2700, anim: 'kb-still', audio: 'overcast' },
+        { img: 'assets/story/maslo/end-02.webp', ms: 3200, anim: 'kb-still', audio: 'hum' },
+        { img: 'assets/story/maslo/end-03.webp', ms: 2800, anim: 'kb-still', audio: 'hum' },
+        { img: 'assets/story/maslo/end-04.webp', ms: 2900, anim: 'kb-still', audio: 'notify' },
       ],
     },
   };
