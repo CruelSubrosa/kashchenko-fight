@@ -9,10 +9,30 @@ window.fightStory = (() => {
       { img: 'assets/story/flint/05.webp', ms: 1900, anim: 'kb-5', audio: 'sting1' },
       { img: 'assets/story/flint/06.webp', ms: 2300, anim: 'kb-6', audio: 'sting2' },
     ],
+    brick: [
+      { img: 'assets/story/brick/01.webp', ms: 2300, anim: 'kb-1', audio: 'city' },
+      { img: 'assets/story/brick/02.webp', ms: 2200, anim: 'kb-2', audio: 'lake' },
+      { img: 'assets/story/brick/03.webp', ms: 2900, anim: 'kb-6', audio: 'sting2', bubble: 'Интереснобою быть!', bubbleClass: 'story-bubble--top-center' },
+    ],
+  };
+
+  const ENDINGS = {
+    brick: {
+      cutToBlack: true,
+      slides: [
+        { img: 'assets/story/brick/end-01.webp', ms: 2700, anim: 'kb-5', audio: 'sting1', bubble: 'Ничья?! Ну офигеть…', bubbleClass: 'story-bubble--end1' },
+        { img: 'assets/story/brick/end-02.webp', ms: 3100, anim: 'kb-3', audio: 'city', bubble: 'Ни мемуары, ни «Брепси» не прорекламил…', bubbleClass: 'story-bubble--end2' },
+        { img: 'assets/story/brick/end-03.webp', ms: 2400, anim: 'kb-2', audio: 'sea' },
+        { img: 'assets/story/brick/end-04.webp', ms: 2000, anim: 'kb-5', audio: 'sting1', bubble: 'ААА!', bubbleClass: 'story-bubble--end4' },
+      ],
+    },
   };
 
   let active = false;
   let current = null;
+  let currentCutToBlack = false;
+  let atBlackCut = false;
+  let slideIdx = 0;
   let timer = 0;
   let onDone = null;
 
@@ -21,9 +41,15 @@ window.fightStory = (() => {
   const bubble = document.getElementById('story-bubble');
   const dots = document.getElementById('story-dots');
   const skipBtn = document.getElementById('story-skip');
+  const endEl = document.getElementById('story-end');
+  const endMenuBtn = document.getElementById('story-end-menu');
 
   function hasStory(heroId) {
     return Boolean(STORIES[heroId]);
+  }
+
+  function hasEnding(heroId) {
+    return Boolean(ENDINGS[heroId]);
   }
 
   function isActive() {
@@ -51,7 +77,6 @@ window.fightStory = (() => {
     if (!slide) return;
     img.src = slide.img;
     img.alt = '';
-    // Reset animation class so previous slide's kb-* does not linger
     img.className = 'story-img';
     void img.offsetWidth;
     img.classList.add(slide.anim);
@@ -59,12 +84,13 @@ window.fightStory = (() => {
     if (bubble) {
       if (slide.bubble) {
         bubble.textContent = slide.bubble;
+        bubble.className = 'story-bubble' + (slide.bubbleClass ? ' ' + slide.bubbleClass : '');
         bubble.hidden = false;
-        bubble.classList.remove('story-pop');
         void bubble.offsetWidth;
         bubble.classList.add('story-pop');
       } else {
         bubble.hidden = true;
+        bubble.className = 'story-bubble';
         bubble.textContent = '';
       }
     }
@@ -75,26 +101,52 @@ window.fightStory = (() => {
     }
   }
 
+  function showBlackCut() {
+    clearTimeout(timer);
+    timer = 0;
+    atBlackCut = true;
+    window.fightAudio?.stopStoryAudio?.();
+    if (bubble) bubble.hidden = true;
+    if (dots) dots.hidden = true;
+    if (skipBtn) skipBtn.hidden = true;
+    if (endEl) {
+      endEl.hidden = false;
+      endMenuBtn?.focus?.();
+    }
+  }
+
   function next() {
-    if (!current) return;
-    const idx = (current._idx ?? 0) + 1;
+    if (!current || atBlackCut) return;
+    const idx = slideIdx + 1;
     if (idx >= current.length) {
+      if (currentCutToBlack) {
+        showBlackCut();
+        return;
+      }
       finish();
       return;
     }
-    current._idx = idx;
+    slideIdx = idx;
     showSlide(idx);
     clearTimeout(timer);
     timer = setTimeout(() => next(), current[idx].ms);
   }
 
+  function resetUi() {
+    atBlackCut = false;
+    if (endEl) endEl.hidden = true;
+    if (dots) dots.hidden = false;
+    if (skipBtn) skipBtn.hidden = false;
+  }
+
   function finish() {
     clearTimeout(timer);
-    if (window.fightAudio && typeof window.fightAudio.stopStoryAudio === 'function') {
-      window.fightAudio.stopStoryAudio();
-    }
+    timer = 0;
+    window.fightAudio?.stopStoryAudio?.();
+    resetUi();
     if (screen) screen.hidden = true;
     active = false;
+    current = null;
     if (onDone) {
       const cb = onDone;
       onDone = null;
@@ -104,12 +156,28 @@ window.fightStory = (() => {
 
   function stop() {
     clearTimeout(timer);
-    if (window.fightAudio && typeof window.fightAudio.stopStoryAudio === 'function') {
-      window.fightAudio.stopStoryAudio();
-    }
+    timer = 0;
+    window.fightAudio?.stopStoryAudio?.();
+    resetUi();
     if (screen) screen.hidden = true;
     active = false;
+    current = null;
     onDone = null;
+  }
+
+  function startSequence(slides, onDoneCb, cutToBlack = false) {
+    current = slides;
+    currentCutToBlack = cutToBlack;
+    slideIdx = 0;
+    resetUi();
+    slides.forEach(s => { const pre = new Image(); pre.src = s.img; });
+    onDone = onDoneCb;
+    active = true;
+    if (screen) screen.hidden = false;
+    buildDots(slides.length);
+    showSlide(0);
+    clearTimeout(timer);
+    timer = setTimeout(() => next(), slides[0].ms);
   }
 
   function play(heroId, onDoneCb) {
@@ -118,20 +186,27 @@ window.fightStory = (() => {
       onDoneCb?.();
       return;
     }
-    current = story;
-    current._idx = 0;
-    story.forEach(s => { const pre = new Image(); pre.src = s.img; });
-    onDone = onDoneCb;
-    active = true;
-    if (screen) screen.hidden = false;
-    buildDots(story.length);
-    showSlide(0);
-    clearTimeout(timer);
-    timer = setTimeout(() => next(), story[0].ms);
+    startSequence(story, onDoneCb, false);
+  }
+
+  function playEnding(heroId, onDoneCb) {
+    const ending = ENDINGS[heroId];
+    if (!ending) {
+      onDoneCb?.();
+      return;
+    }
+    startSequence(ending.slides, onDoneCb, Boolean(ending.cutToBlack));
   }
 
   function handleKey(event) {
     if (!active) return false;
+    if (atBlackCut) {
+      if (event.key === 'Enter' || event.key === ' ' || event.key === 'Escape') {
+        event.preventDefault();
+        finish();
+      }
+      return true;
+    }
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       next();
@@ -147,7 +222,8 @@ window.fightStory = (() => {
 
   if (screen) {
     screen.addEventListener('click', (e) => {
-      if (e.target === skipBtn) return;
+      if (e.target === skipBtn || e.target === endMenuBtn) return;
+      if (atBlackCut) return;
       next();
     });
   }
@@ -157,6 +233,12 @@ window.fightStory = (() => {
       finish();
     });
   }
+  if (endMenuBtn) {
+    endMenuBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      finish();
+    });
+  }
 
-  return { hasStory, isActive, play, stop, handleKey };
+  return { hasStory, hasEnding, isActive, play, playEnding, stop, handleKey };
 })();

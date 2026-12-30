@@ -1454,6 +1454,11 @@ function finishMatch(a, b, draw, leftWon) {
         tournament.active = false;
         running = false;
         startFlintFinale(selectedLocation === 'peno');
+      } else if (window.fightStory?.hasEnding(a.name)) {
+        tournament.active = false;
+        running = false;
+        audio.setAmbient(false);
+        window.fightStory.playEnding(a.name, () => endTournamentSession());
       } else {
         showTournamentVictory(a.name);
       }
