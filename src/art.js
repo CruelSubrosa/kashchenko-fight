@@ -448,7 +448,7 @@ window.fightArt.animations.flint[21] = [...window.fightArt.animations.flint[20]]
     ];
   }
   flint[200] = strike('flint-punch', 0, [431,434,433,434], [4,6,3,4], [45,-392,274,-333]);
-  flint[220] = strike('flint-punch', 444, [426,431,433,431], [8,7,4,4], [45,-386,297,-317]);
+  flint[220] = strike('flint-punch', 444, [426,431,405,431], [8,7,4,4], [76,-386,328,-317]);
   // Forward + A. Keep the 7/8/6 timing and the original world-space reach.
   sprites['flint-lunge'] = {
     url:'assets/characters/flint/flint-lunge.png', w:1536, h:1024, x:0, y:0
@@ -460,7 +460,7 @@ window.fightArt.animations.flint[21] = [...window.fightArt.animations.flint[20]]
   flint[230] = [
     lunge(0,0,410,480,4),
     lunge(1,0,397,480,3),
-    lunge(0,1,448,499,8,[55,-355,217,-160]),
+    lunge(0,1,360,499,8,[141,-355,303,-160]),
     lunge(1,1,342,500,6)
   ];
   flint[250] = strike('flint-kick', 0, [431,436,367,436], [5,6,4,5], [30,-354,298,-254]);
@@ -643,6 +643,7 @@ window.fightArt.sprites['urban-uppercut'] = {
 Object.assign(window.fightArt.sprites['urban-rk-0'], { w:403, h:508, x:175, y:506 });
 Object.assign(window.fightArt.sprites['urban-rk-1'], { w:521, h:518, x:177, y:516 });
 // Align heavy kick (X) hitbox with the extended shin and bare foot instead of the shorts.
+window.fightArt.animations.urban[260][1].x = 0;
 window.fightArt.animations.urban[260][1].box = [110, -335, 344, -245];
 window.fightArt.animations.urban[200][1].box = [135, -380, 376, -292];
 window.fightArt.animations.urban[230][1].box = [60, -315, 220, -100];
@@ -660,7 +661,7 @@ window.fightArt.sprites['urban-low-kick'] = {
   });
   urban[250] = [
     lk(0, 440, 207, 5),
-    lk(440, 617, 250, 9, [130, -300, 330, -195]),
+    lk(440, 617, 250, 9, [130, -300, 336, -195]),
     lk(0, 440, 207, 4),
     lk(1057, 440, 207, 7)
   ];
@@ -767,7 +768,7 @@ window.fightArt.sprites['urban-victory'] = {
   const straight = poses(0,558,159,1027,1,409,478);
   const airborne = poses(410,558,657,1058,1,368,508);
   const lowKick = poses(778,558,921.4,1041.28,1,486,490);
-  const highKick = poses(1264,558,1403,1014,1,446,471);
+  const highKick = poses(1264,558,1403,1023,1,446,471);
   const lunge = poses(0,1066,178,1501,1,376,441);
   const crouch = poses(376,1066,542,1390,1,358,345);
   const defeat = poses(734,1066,950,1268,1,719,198);
@@ -941,9 +942,9 @@ window.fightArt.sprites['urban-victory'] = {
   };
   const airK = (sx, width, centerX, time, box = null) => ({
     key: 'brick-air-kick', sx, sy: 0, width, height: 500,
-    scale: .96, centerX, footY: 480, time, x: 0, y: 0, flip: '', box
+    scale: .84, centerX, footY: 565, time, x: 0, y: 0, flip: '', box
   });
-  brick[650] = [airK(0, 316, 148, 5), airK(316, 576, 223, 12, [115, -155, 326, -8]), airK(892, 440, 203, 6)];
+  brick[650] = [airK(0, 316, 148, 5), airK(316, 576, 223, 12, [101, -207, 285, -78]), airK(892, 440, 203, 6)];
 
   // 2x2 guard sheet (stand block, stand recoil, crouch block, crouch recoil).
   sprites['brick-guard'] = {
@@ -988,7 +989,7 @@ window.fightArt.sprites['urban-victory'] = {
   brick[240] = [
     up(0, 0, 247, 7),
     up(1, 0, 230, 4, [60, -430, 229, -200]),
-    up(0, 1, 210, 8, [65, -568, 203, -180]),
+    up(0, 1, 210, 8, [65, -568, 208, -180]),
     up(1, 1, 225, 6),
     { ...brick[0][0], time: 6 }
   ];
@@ -1020,9 +1021,9 @@ window.fightArt.sprites['urban-victory'] = {
   };
   const hk = (col, row, centerX, time, box = null) => ({
     key: 'brick-heavy-kick', sx: col * 368, sy: row * 364, width: 368, height: 364,
-    scale: 1.494, centerX, footY: 352, time, x: 0, y: 0, flip: '', box
+    scale: 1.36, centerX, footY: 352, time, x: 0, y: 0, flip: '', box
   });
-  brick[260] = [hk(0, 0, 195, 4), hk(1, 0, 185, 4), hk(0, 1, 132, 7, [55, -330, 336, -235]), hk(1, 0, 185, 4), hk(1, 1, 182, 4), { ...brick[0][0], time: 5 }];
+  brick[260] = [hk(0, 0, 195, 4), hk(1, 0, 185, 4), hk(0, 1, 132, 7, [50, -300, 306, -214]), hk(1, 0, 185, 4), hk(1, 1, 182, 4), { ...brick[0][0], time: 5 }];
 
   // Standing hit reactions (5000 light, 5002 heavy -> stagger -> recover).
   sprites['brick-hit'] = {
