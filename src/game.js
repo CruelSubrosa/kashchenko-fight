@@ -83,6 +83,8 @@ const MAX_FIGHTER_GAP = 1080;
 const cam = { x: 0, y: 0, zoom: 1 };
 let showHitboxes = new URLSearchParams(location.search).has('hitboxes');
 let hitstop = 0;
+let outro = null;
+let bonusAutoCredits = false;
 let lastLeftTap = -99;
 let lastRightTap = -99;
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -619,7 +621,7 @@ function syncModeUi() {
 function syncMatchupText(preserveMessage = false) {
   const [a, b] = selected.map(id => ROSTER[id]);
   const loc = LOCATIONS[selectedLocation];
-  const onMap = !stageScreen.hidden || running || Boolean(ko);
+  const onMap = !stageScreen.hidden || running || Boolean(ko) || Boolean(outro);
   syncAccessibilityLocks();
   headerEl?.classList.toggle('on-map', onMap);
   arenaEl.classList.toggle('has-modal', !overlay.hidden || !stageScreen.hidden);
@@ -630,6 +632,16 @@ function syncMatchupText(preserveMessage = false) {
   if (headerTitle) {
     headerTitle.textContent = onMap ? (loc.headerTitle || loc.name) : '';
     headerTitle.hidden = !onMap;
+  }
+  if (window.fightArkhangel?.isActive()) {
+    if (headerTitle) { headerTitle.textContent = 'ФИНАЛ · ПАТЛАЧ'; headerTitle.hidden = false; }
+    matchup.textContent = 'ТИТРЫ';
+    return;
+  }
+  if (window.fightBonus?.isActive()) {
+    if (headerTitle) { headerTitle.textContent = 'БОНУС · РАЗБЕЙ CROWN'; headerTitle.hidden = false; }
+    matchup.textContent = 'БОНУС · 15 СЕК';
+    return;
   }
   if (mode === 'online') {
     matchup.textContent = onlineState.match
@@ -774,6 +786,7 @@ function reset() {
   parkYellowReact = { start: -10, end: -10 };
   parkJersey3React = { start: -10, end: -10 };
   ko = null;
+  outro = null;
   hitstop = 0;
   lastLeftTap = -99;
   lastRightTap = -99;
@@ -1035,7 +1048,7 @@ function advanceKnockdown(f) {
         f.vy = -2.2;
         kd.vx *= .4;
         move(f, 5150);
-        audio.playHit(false, true);
+        audio.playBodyBounce(f.name);
       } else {
         f.vy = 0;
         kd.vx = 0;
@@ -1399,8 +1412,13 @@ function exitArenaToMenu() {
   clearInputs();
   running = false;
   ko = null;
+  outro = null;
+  bonusAutoCredits = false;
   hitstop = 0;
+  if (window.fightBonus) window.fightBonus.stop();
   if (window.fightStory) window.fightStory.stop();
+  if (window.fightArkhangel) window.fightArkhangel.stop();
+  audio.setLocation(selectedLocation);
   if (mode === 'tournament') { endTournamentSession(); return; }
   reset();
   overlay.hidden = false;
@@ -1432,6 +1450,10 @@ function finishMatch(a, b, draw, leftWon) {
       recordMatchResult(a.name, b.name, a.hp, b.hp, tournamentWinnerId);
       if (nextStage <= tournament.opponents.length) {
         advanceTournamentStage(true);
+      } else if (a.name === 'flint') {
+        tournament.active = false;
+        running = false;
+        startFlintFinale(selectedLocation === 'peno');
       } else {
         showTournamentVictory(a.name);
       }
@@ -1511,6 +1533,95 @@ function updateKo() {
     ko = null;
     finishMatch(fighters[0], fighters[1], false, leftWon);
   }
+}
+
+function startFlintFinale(walkOff) {
+  clearInputs();
+  const p = fighters[0];
+  if (walkOff && p) {
+    p.facing = 1;
+    p.attack = 0;
+    p.stun = 0;
+    p.crouch = false;
+    p.block = false;
+    p.dash = null;
+    p.y = 0;
+    p.vy = 0;
+    p.knock = 0;
+    move(p, 20);
+    p.time = 0;
+    outro = { phase: 'walk', fade: 0, ticks: 0 };
+  } else {
+    outro = { phase: 'fade', fade: 0, ticks: 0 };
+  }
+}
+
+function updateOutro() {
+  if (!outro) return;
+  outro.ticks++;
+  if (outro.phase === 'walk') {
+    const p = fighters[0];
+    cam.zoom += (1 - cam.zoom) * 0.12;
+    cam.x += (0 - cam.x) * 0.12;
+    cam.y += (0 - cam.y) * 0.12;
+    if (p) {
+      p.x += ROSTER.flint.speed * 1.15;
+      p.time++;
+      if (p.x > 1180) {
+        outro.fade = Math.min(1, (p.x - 1180) / 220);
+      }
+      if (p.x > 1400 || outro.ticks >= 180) {
+        outro.phase = 'fade';
+        outro.ticks = 0;
+      }
+    } else {
+      outro.phase = 'fade';
+    }
+    return;
+  }
+  outro.fade = Math.min(1, outro.fade + 1 / 36);
+  if (outro.fade >= 1) {
+    outro = null;
+    startBonusMode('flint', { autoCredits: true });
+  }
+}
+
+function bonusDeps() {
+  return {
+    makeFighter: fighter,
+    setFighter: p => { fighters = [p, fighter('brick', 2000, -1)]; },
+    advance,
+    hitBox,
+    drawFighter,
+    getDamage: (p, act) => ROSTER[p.name].damage?.[act] ?? damage[act] ?? 60,
+    setHitstop: v => { hitstop = v; },
+    setRunning: v => { running = v; },
+    syncLocks: syncAccessibilityLocks,
+    autoCredits: bonusAutoCredits,
+    onRetry: () => startBonusMode(fighters[0]?.name || selected[0] || 'flint', { autoCredits: bonusAutoCredits }),
+    onMenu: exitArenaToMenu,
+  };
+}
+
+function startBonusMode(fighterId, opts = {}) {
+  clearInputs();
+  clearStageScreen();
+  ko = null;
+  outro = null;
+  hitstop = 0;
+  sparks = [];
+  bonusAutoCredits = Boolean(opts.autoCredits);
+  window.fightStory?.stop();
+  window.fightArkhangel?.stop();
+  window.fightBonus?.start(fighterId || 'flint', bonusDeps());
+  modeScreen.hidden = true;
+  overlay.hidden = true;
+  exitFightBtn.hidden = false;
+  if (headerTitle) { headerTitle.textContent = 'БОНУС · РАЗБЕЙ CROWN'; headerTitle.hidden = false; }
+  matchup.textContent = 'БОНУС · 15 СЕК';
+  running = true;
+  audio.unlock();
+  syncAccessibilityLocks();
 }
 
 function tickTournamentOverlay() {
@@ -2338,7 +2449,7 @@ function drawOzonRoom(seconds) {
 function draw(now) {
   if (!towerView.hidden) return;
   ctx.clearRect(0,0,1280,720);
-  if (!running && !ko && stageScreen.hidden) return;
+  if (!running && !ko && !outro && stageScreen.hidden) return;
   const loc = LOCATIONS[selectedLocation];
   const [background, ...overlays] = loc.layers;
 
@@ -2421,7 +2532,8 @@ function draw(now) {
       }
     }
   }
-  for (const f of poses) {
+  const drawOrder = (outro?.phase === 'walk' && poses.length >= 2) ? [poses[1], poses[0]] : poses;
+  for (const f of drawOrder) {
     if (!reducedMotion.matches && f.dash) {
       ctx.save();
       ctx.translate(f.x, g + f.y);
@@ -2452,6 +2564,10 @@ function draw(now) {
     drawHud(fighters[0],false);
     drawHud(fighters[1],true);
     drawClock();
+  }
+  if (outro && outro.fade > 0) {
+    ctx.fillStyle = `rgba(0, 0, 0, ${outro.fade.toFixed(3)})`;
+    ctx.fillRect(0, 0, 1280, 720);
   }
 }
 
@@ -2608,6 +2724,7 @@ const controls = new Set([...Object.keys(limbKeys),'Space','ArrowLeft','ArrowRig
 let pending = null;
 addEventListener('keydown', event => {
   if (window.fightStory?.handleKey(event)) return;
+  if (window.fightArkhangel?.handleKey(event)) return;
   if (!introScreen.hidden && (event.code === 'Enter' || event.code === 'Space')) {
     event.preventDefault();
     introStart.click();
@@ -2735,6 +2852,7 @@ let last=0;
 let remainder=0;
 function loop(now) {
   try {
+    const bonusActive = Boolean(window.fightBonus?.isActive());
     checkMatchConnection();
     remainder+=Math.min(now-(last||now),70);
     last=now;
@@ -2742,6 +2860,15 @@ function loop(now) {
       remainder-=1000/60;
       try {
         if (document.hidden) continue;
+        if (bonusActive) {
+          if (hitstop > 0) { hitstop--; continue; }
+          if (!window.fightBonus.isFinished() && pending) {
+            pending = consumeAttack(fighters[0], pending, localInputState());
+          }
+          ticks++;
+          window.fightBonus.update(bonusDeps());
+          continue;
+        }
         tickTournamentOverlay();
         if (isOnlineGuest()) {
           if (running || ko) {
@@ -2768,6 +2895,10 @@ function loop(now) {
           sendHostSnapshot();
           continue;
         }
+        if (outro) {
+          updateOutro();
+          continue;
+        }
         if(!running) continue;
         if (pending) pending = consumeAttack(fighters[0], pending, localInputState());
         if (isOnlineHost() && remotePending) {
@@ -2777,8 +2908,12 @@ function loop(now) {
         sendHostSnapshot(!running);
       } catch(e) { if(window.__errs)window.__errs.push(String(e.stack||e)); }
     }
-    tickCountdown(now);
-    draw(now);
+    if (bonusActive) {
+      window.fightBonus.draw(ctx, bonusDeps(), now);
+    } else {
+      tickCountdown(now);
+      draw(now);
+    }
   } catch(e) { if(window.__errs)window.__errs.push(String(e.stack||e)); }
   requestAnimationFrame(loop);
 }
@@ -3005,10 +3140,22 @@ function unlockAudio() {
 }
 
 exitFightBtn?.addEventListener('click', exitArenaToMenu);
+document.getElementById('bonus-finale')?.addEventListener('click', () => {
+  const endEl = document.getElementById('bonus-end');
+  if (endEl) endEl.hidden = true;
+  window.fightBonus?.stop();
+  window.fightArkhangel?.start({
+    credits: true,
+    onRetry: () => startBonusMode(fighters[0]?.name || selected[0] || 'flint', { autoCredits: bonusAutoCredits }),
+    onMenu: exitArenaToMenu,
+  });
+});
+document.getElementById('bonus-retry')?.addEventListener('click', () => startBonusMode(fighters[0]?.name || selected[0] || 'flint', { autoCredits: bonusAutoCredits }));
+document.getElementById('bonus-menu')?.addEventListener('click', exitArenaToMenu);
 
 soundToggle.addEventListener('click', () => {
   audio.toggleMute();
-  audio.setLocation(selectedLocation);
+  audio.setLocation(window.fightBonus?.isActive() ? 'peno' : selectedLocation);
   syncSoundUi();
 });
 
@@ -3504,6 +3651,7 @@ start.addEventListener('click',()=>{
     overlay.hidden = true;
     if (window.fightStory?.hasStory(tournament.hero) && !tournament.introShown) {
       tournament.introShown = true;
+      audio.setAmbient(false);
       window.fightStory.play(tournament.hero, () => showTowerScreen());
     } else {
       showTowerScreen();
