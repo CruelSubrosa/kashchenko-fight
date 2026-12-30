@@ -798,6 +798,15 @@ window.fightArt.sprites['urban-victory'] = {
   maslo[12] = [pose(bend,4), pose(lean)];
   maslo[44] = maslo[12];
   maslo[50] = [pose(knee,9,0,-12), pose(tuck,24), pose(knee,-1,0,-12)];
+  const airKickSheet = sheet('air-kick', 1134, 649);
+  const ak0 = airKickSheet(0, 0, 152, 640, 0.76, 287, 534);
+  const ak1 = airKickSheet(295, 0, 295 + 188, 640, 0.76, 523, 516);
+  const ak2 = airKickSheet(826, 0, 826 + 165, 640, 0.76, 308, 649);
+  maslo[650] = [
+    pose(ak0, 5),
+    contact(ak1, 12, 0, [95, -200, 260, -90]),
+    pose(ak2, 6),
+  ];
   maslo[121] = [pose(lean,3), pose(guard)];
   maslo[122] = [pose(lean)];
   maslo[131] = [pose(bend,3), pose(lowGuard)];
@@ -805,6 +814,11 @@ window.fightArt.sprites['urban-victory'] = {
   maslo[151] = [pose(lowGuard,4,-12), pose(lowGuard)];
   maslo[5000] = [pose(recoil,5), pose(recover,5), pose(lean)];
   maslo[5002] = [pose(hit,5,0,-29), pose(recoil,4), pose(recover)];
+  const crouchHitSheet = sheet('crouch-hit', 1320, 664);
+  const chLight = crouchHitSheet(0, 38, 320, 652, 0.56, 646, 626);
+  const chHeavy = crouchHitSheet(654, 0, 1023, 652, 0.56, 666, 664);
+  maslo[5020] = [pose(chLight, -1)];
+  maslo[5022] = [pose(chHeavy, 9), pose(chLight, -1)];
 
   // The watch stays on the near (right) arm throughout the cross.
   const strike = sheet('strikes');
@@ -823,10 +837,22 @@ window.fightArt.sprites['urban-victory'] = {
     pose(extend,2), pose(fold,3), pose(lift,3), pose(lean,2)];
   maslo[260] = [pose(lean,3), pose(knee,5,0,-12), pose(chamber,4), contact(highKick,6,0,[65,-345,305,-270]),
     pose(chamber,5), pose(knee,4,0,-12), pose(bend,3), pose(lean,3)];
+  const uppercutSheet = sheet('uppercut', 984, 378);
+  const up0 = uppercutSheet(0, 96, 145, 366, 1.40, 292, 282);
+  const up1 = uppercutSheet(300, 38, 414, 366, 1.42, 241, 340);
+  const up2 = uppercutSheet(549, 0, 655, 366, 1.42, 213, 378);
+  const up3 = uppercutSheet(770, 11, 876, 366, 1.42, 214, 367);
+  maslo[240] = [
+    pose(up0, 7),
+    contact(up1, 4, 0, [60, -390, 195, -220]),
+    contact(up2, 9, 0, [55, -515, 175, -240]),
+    pose(up3, 6),
+    pose(lean, 5),
+  ];
 
   const ends = sheet('ends');
   const finals = sheet('finals');
-  maslo[180] = [
+  maslo[180] = maslo[181] = [
     pose(relax,6), pose(ends(0,0,235,512,1,512,524),10),
     pose(ends(512,0,758,512,1.02,512,524),7),
     pose(finals(0,0,255,512,1.08,512,524),5), pose(finals(512,0,758,512,1.08,512,524),6),
@@ -849,6 +875,10 @@ window.fightArt.sprites['urban-victory'] = {
   // On timeout there is no airborne phase or bounce. Ease down from standing.
   maslo.timeout = [pose(recover,6), pose(bend,5), pose(crouch,5,0,-16),
     pose(falling,5), ...maslo[5150]];
+  const getupSheet = sheet('getup', 1122, 584);
+  const gu0 = getupSheet(0, 104, 330, 572, 0.68, 660, 480);
+  const gu1 = getupSheet(668, 0, 895, 572, 0.68, 454, 584);
+  maslo[5120] = [pose(gu0, 8), pose(gu1, 8), pose(crouch, 6, 0, -16), pose(bend, 5), pose(lean, 5)];
 }
 
 // Ozon (brick) sprite-sheet animations matching Patlach 1.0 parity.
