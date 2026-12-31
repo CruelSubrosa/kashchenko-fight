@@ -186,7 +186,7 @@ const LOCATIONS = {
     headerTitle:'Напротив Кащенко',
     sub:'Лесная поляна и зрители',
     thumb:'assets/locations/park/park-0-0.jpg',
-    hasChase:true,
+    hasChase:false,
     drawAmbient: drawParkCrowd,
     world: { minX: -247, minY: -32, maxX: 1527, maxY: 855 },
     bounds: [-60, 1340],
@@ -647,7 +647,7 @@ function syncMatchupText(preserveMessage = false) {
     headerTitle.hidden = !onMap;
   }
   if (window.fightArkhangel?.isActive()) {
-    if (headerTitle) { headerTitle.textContent = 'ФИНАЛ · ПАТЛАЧ'; headerTitle.hidden = false; }
+    if (headerTitle) { headerTitle.textContent = 'КАЩЕНКО ФАЙТ'; headerTitle.hidden = false; }
     matchup.textContent = 'ТИТРЫ';
     return;
   }

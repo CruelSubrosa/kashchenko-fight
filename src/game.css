@@ -267,12 +267,16 @@ button.held, .controls button:active { background: var(--surface-control-active)
 .controls div { display: flex; flex-wrap: wrap; gap: 6px }
 .controls button { display: inline-flex; align-items: center; justify-content: center; min-width: 46px; min-height: 44px; color: var(--text-strong) }
 .controls button svg { width: 19px; height: 19px; display: block }
-.controls-help { margin-top: 10px; padding: 12px 14px; border: 1px solid var(--border-subtle); border-radius: 0; background: var(--surface); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; color: var(--text-muted); font: 400 0.8125rem/1.45 var(--font-mono) }
-.help-col { display: grid; align-content: start; gap: 8px; min-width: 0 }
-.controls-help strong { color: var(--text-strong); font-size: 0.8125rem }
-.help-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px }
+.controls-help { margin-top: 10px; padding: 14px 16px; border: 1px solid var(--border-subtle); border-radius: 0; background: var(--surface); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 24px; color: var(--text-muted); font: 400 0.8125rem/1.45 var(--font-mono) }
+.help-col { display: grid; align-content: start; gap: 10px; min-width: 0 }
+.help-col + .help-col { padding-left: 20px; border-left: 1px solid var(--border-subtle) }
+.controls-help strong { color: var(--text-strong); font-size: 0.8125rem; letter-spacing: .04em; text-transform: uppercase }
+.help-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px }
 .help-list li { display: grid; grid-template-columns: 92px minmax(0, 1fr); align-items: center; gap: 10px }
+.help-col:nth-child(2) .help-list li { grid-template-columns: 36px minmax(0, 1fr) }
+.help-col:nth-child(3) .help-list li { grid-template-columns: 82px minmax(0, 1fr) }
 .help-keys { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap }
+.help-plus { color: var(--text-muted); font-size: 0.75rem }
 kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 26px; padding: 2px 8px; border: 1px solid var(--border-strong); border-bottom-width: 2px; border-radius: 0; background: var(--surface-control); color: var(--text); font: 400 0.8125rem/1 var(--font-mono) }
 kbd svg { width: 15px; height: 15px; display: block }
 
@@ -297,6 +301,11 @@ tbody tr.is-active { background: #263327 }
   .intro-content .mode-choice { min-height: 76px; padding: 12px 16px }
 }
 
+@media (max-width: 820px) {
+  .controls-help { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px }
+  .help-col:nth-child(3) { grid-column: 1 / -1; padding-left: 0; border-left: 0; padding-top: 12px; border-top: 1px solid var(--border-subtle) }
+  .help-col:nth-child(3) .help-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 18px }
+}
 @media (max-width: 640px) {
   header { padding: 2px 0 8px }
   header.on-map #matchup { display: none }
@@ -338,8 +347,11 @@ tbody tr.is-active { background: #263327 }
   .controls > div:first-child button[data-key="Space"] { grid-column: span 2 }
   .controls .attack-pad { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px }
   .controls button { min-width: 0; min-height: 44px; padding-inline: 2px; font-size: 0.8125rem }
-  .controls-help { grid-template-columns: 1fr; gap: 10px; padding: 10px 12px; font-size: 0.75rem }
-  .help-list li { grid-template-columns: 88px minmax(0, 1fr) }
+  .controls-help { grid-template-columns: 1fr; gap: 12px; padding: 12px; font-size: 0.75rem }
+  .help-col + .help-col { padding-left: 0; border-left: 0; padding-top: 10px; border-top: 1px solid var(--border-subtle) }
+  .help-col:nth-child(3) .help-list { grid-template-columns: 1fr }
+  .help-list li, .help-col:nth-child(3) .help-list li { grid-template-columns: 88px minmax(0, 1fr) }
+  .help-col:nth-child(2) .help-list li { grid-template-columns: 36px minmax(0, 1fr) }
   .standings { padding: 12px }
   th, td { padding: 6px 5px; font-size: 0.75rem }
   .fighter-cell { gap: 6px }

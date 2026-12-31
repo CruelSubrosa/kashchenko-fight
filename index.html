@@ -6,15 +6,15 @@
 <meta name="theme-color" content="#131b17">
 <link rel="icon" href="data:,">
 <title>Напротив Кащенко</title>
-<link rel="stylesheet" href="./src/game.css?v=20261230d">
+<link rel="stylesheet" href="./src/game.css?v=20261231a">
 <script src="https://telegram.org/js/telegram-web-app.js" defer></script>
 <script src="./src/art.js?v=20261230j" defer></script>
 <script src="./src/audio.js?v=20261230b" defer></script>
 <script src="./src/online.js?v=20261218c" defer></script>
 <script src="./src/bonus.js?v=20261229a" defer></script>
 <script src="./src/story.js?v=20261230d" defer></script>
-<script src="./src/arkhangel.js?v=20261229a" defer></script>
-<script src="./src/game.js?v=20261230i" defer></script>
+<script src="./src/arkhangel.js?v=20261231a" defer></script>
+<script src="./src/game.js?v=20261231a" defer></script>
 </head>
 <body>
 <main>
@@ -154,7 +154,6 @@
   <canvas id="arkhangel-canvas" width="1280" height="720"></canvas>
   <div id="arkhangel-credits" class="arkhangel-credits" hidden aria-live="off">
     <div id="arkhangel-credits-track" class="arkhangel-credits-track">
-      <div class="credits-kicker">ФИНАЛ · ПАТЛАЧ</div>
       <div class="credits-title">КАЩЕНКО ФАЙТ</div>
       <p class="credits-line">«Деньги не проблема…<br>но ролики он всё-таки продал.»</p>
       <div class="credits-group">
@@ -200,7 +199,7 @@
 <button type="button" data-key="Space">Блок</button>
 </div>
 <div class="attack-pad">
-<button type="button" data-key="KeyA" title="Клавиша A: левая рука (вперёд + A: рывок)">Л. рука</button>
+<button type="button" data-key="KeyA" title="Клавиша A: левая рука">Л. рука</button>
 <button type="button" data-key="KeyS" title="Клавиша S: правая рука">П. рука</button>
 <button type="button" data-key="KeyZ" title="Клавиша Z: левая нога">Л. нога</button>
 <button type="button" data-key="KeyX" title="Клавиша X: правая нога">П. нога</button>
@@ -210,7 +209,7 @@
 <div class="help-col">
 <strong>Движение</strong>
 <ul class="help-list">
-<li><span class="help-keys"><kbd aria-label="Влево"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></kbd><kbd aria-label="Вправо"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg></kbd></span><span>идти (назад: блок)</span></li>
+<li><span class="help-keys"><kbd aria-label="Влево"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></kbd><kbd aria-label="Вправо"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg></kbd></span><span>идти (назад — блок)</span></li>
 <li><span class="help-keys"><kbd aria-label="Вверх"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></kbd></span><span>прыжок</span></li>
 <li><span class="help-keys"><kbd aria-label="Вниз"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12l7 7 7-7"/></svg></kbd></span><span>присед</span></li>
 <li><span class="help-keys"><kbd>Пробел</kbd></span><span>блок</span></li>
@@ -218,13 +217,21 @@
 </ul>
 </div>
 <div class="help-col">
-<strong>Удары и приём</strong>
+<strong>Удары</strong>
 <ul class="help-list">
 <li><span class="help-keys"><kbd>A</kbd></span><span>левая рука</span></li>
 <li><span class="help-keys"><kbd>S</kbd></span><span>правая рука</span></li>
 <li><span class="help-keys"><kbd>Z</kbd></span><span>левая нога</span></li>
-<li><span class="help-keys"><kbd>X</kbd></span><span>правая нога, у Патлача и в прыжке</span></li>
-<li><span class="help-keys"><kbd>вперёд</kbd>+<kbd>A</kbd></span><span>рывок к сопернику</span></li>
+<li><span class="help-keys"><kbd>X</kbd></span><span>правая нога</span></li>
+</ul>
+</div>
+<div class="help-col">
+<strong>Приёмы</strong>
+<ul class="help-list">
+<li><span class="help-keys"><kbd aria-label="Вниз"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12l7 7 7-7"/></svg></kbd><span class="help-plus" aria-hidden="true">+</span><kbd>S</kbd></span><span>апперкот</span></li>
+<li><span class="help-keys"><kbd aria-label="Вниз"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12l7 7 7-7"/></svg></kbd><span class="help-plus" aria-hidden="true">+</span><kbd>X</kbd></span><span>подсечка (Патлач, Озон)</span></li>
+<li><span class="help-keys"><kbd aria-label="Вверх"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></kbd><span class="help-plus" aria-hidden="true">+</span><kbd>X</kbd></span><span>удар в прыжке</span></li>
+<li><span class="help-keys"><kbd>H</kbd></span><span>показать хитбоксы</span></li>
 </ul>
 </div>
 </div>

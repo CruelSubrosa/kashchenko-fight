@@ -209,7 +209,7 @@ window.fightArkhangel = (() => {
       if (showCredits) {
         const ht = document.getElementById('header-title');
         const mu = document.getElementById('matchup');
-        if (ht) { ht.textContent = 'ФИНАЛ · ПАТЛАЧ'; ht.hidden = false; }
+        if (ht) { ht.textContent = 'КАЩЕНКО ФАЙТ'; ht.hidden = false; }
         if (mu) mu.textContent = 'ТИТРЫ';
       }
     }
